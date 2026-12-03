@@ -163,7 +163,7 @@ for (const file of walk(root)) {
   if (file === SELF) continue;
   const text = readFileSync(file, "utf8");
   if (/mcp\.(?:\{region\}|<region>|us|eu|au|sg)\.pontive\.com/.test(text)) fail(file, "names a regional MCP host; the Pontive MCP server is https://mcp.pontive.com/mcp");
-  if (/(?<!www\.)\bpontive\.com\/docs\/mcp/.test(text.replace(/https?:\/\/www\.pontive\.com\/docs\/mcp/g, ""))) fail(file, "names the apex docs MCP URL, which answers POST with 405; use https://www.pontive.com/docs/mcp");
+  if (/(?<!www\.)\bpontive\.com\/docs\/mcp/.test(text.replace(/https?:\/\/www\.pontive\.com\/docs\/mcp/g, ""))) fail(file, "names the apex docs MCP URL, a 308 redirect not every MCP client follows; use https://www.pontive.com/docs/mcp");
   if (!file.endsWith(".md")) continue;
   for (const m of text.matchAll(/https:\/\/(?:www\.)?pontive\.com\/[^\s)`"'<>|,]*[^\s)`"'<>|,.:;]/g)) {
     const url = m[0];

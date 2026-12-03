@@ -1,0 +1,42 @@
+name: Check
+
+# Validates every SKILL.md's frontmatter and the plugin manifests, and checks
+# that every Pontive docs URL the skills name answers 200 (scripts/check.mjs).
+# Daily too, so a docs page that moves or disappears is caught.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Skills, manifests and docs links
+        run: node scripts/check.mjs
+
+      - name: npx skills discovers every skill
+        env:
+          DISABLE_TELEMETRY: "1"
+          DO_NOT_TRACK: "1"
+        run: |
+          expected=$(ls skills | wc -l | tr -d ' ')
+          out=$(npx -y skills@1.10.0 add ./ --list 2>&1)
+          echo "$out"
+          for name in $(ls skills); do
+            echo "$out" | grep -q "$name" || { echo "::error::npx skills did not find $name"; exit 1; }
+          done
+          echo "npx skills found all $expected skills"

@@ -1,0 +1,55 @@
+{
+  "name": "pontive",
+  "version": "1.0.0",
+  "description": "Add Pontive sign-in, sessions, organizations and roles to your app, protect APIs and MCP servers, give AI agents delegated access, use Pontive with Supabase and app-builder previews, and migrate users from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth. Includes the Pontive MCP server and the Pontive docs MCP server.",
+  "author": {
+    "name": "Pontive",
+    "url": "https://www.pontive.com"
+  },
+  "homepage": "https://www.pontive.com/docs",
+  "repository": "https://github.com/pontivehq/skills",
+  "license": "MIT",
+  "keywords": [
+    "auth",
+    "authentication",
+    "authorization",
+    "pontive",
+    "sso",
+    "oidc",
+    "oauth",
+    "nextjs",
+    "react",
+    "vue",
+    "express",
+    "organizations",
+    "rbac",
+    "mcp",
+    "agents",
+    "supabase",
+    "migration"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Pontive",
+    "shortDescription": "Pontive auth, organizations, APIs, agents and migration",
+    "longDescription": "Add Pontive sign-in, sessions, organizations and roles to your app, protect APIs and MCP servers, give AI agents delegated access, use Pontive with Supabase and app-builder previews, and migrate users from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth. Includes the Pontive MCP server and the Pontive docs MCP server.",
+    "developerName": "Pontive",
+    "category": "Coding",
+    "capabilities": [
+      "Read",
+      "Write",
+      "Interactive"
+    ],
+    "websiteURL": "https://www.pontive.com",
+    "defaultPrompt": [
+      "Add Pontive sign-in to my Next.js app",
+      "Protect my API with Pontive access tokens",
+      "Migrate my users from Auth0 to Pontive"
+    ],
+    "brandColor": "#4F7CFF",
+    "composerIcon": "./assets/pontive-logo.svg",
+    "logo": "./assets/pontive-logo.svg",
+    "privacyPolicyURL": "https://www.pontive.com/legal/privacy"
+  }
+}

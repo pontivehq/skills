@@ -1,0 +1,118 @@
+---
+name: pontive-nextjs
+description: Add Pontive sign-in, sessions and the account menu to a Next.js App Router app with @pontive/pontkit-nextjs. Use when the user wants authentication, sign-in or sign-up, protected pages, or the signed-in user on the server in a Next.js app with Pontive.
+---
+
+# Pontive in a Next.js app
+
+Package: `@pontive/pontkit-nextjs` (App Router). It brings `@pontive/pontkit-react` (the components)
+and `@pontive/pontkit-server` (sessions). Do not install `@pontive/pontkit-core`: the components load
+from Pontive's CDN.
+
+Read before writing code:
+
+- Quickstart: https://www.pontive.com/docs/quickstart/nextjs.md
+- Server sessions, both modes: https://www.pontive.com/docs/sdk/server-sessions.md
+- The auth proxy, and recipes for other hosts: https://www.pontive.com/docs/sdk/auth-proxy.md
+- Every component, prop and event: https://www.pontive.com/docs/sdk/bindings.md
+
+With the docs MCP server (`https://www.pontive.com/docs/mcp`) connected, `get_integration_guide`
+with `framework: "nextjs"` returns the same setup.
+
+## 1. Pick the path
+
+| The developer has | Do |
+| --- | --- |
+| No Pontive instance yet | `npx pontive@latest init` in the app's directory. It installs the package, writes `lib/pontive.ts`, `app/api/auth/[...pontive]/route.ts`, `app/pontive-provider.tsx` and `middleware.ts` (`proxy.ts` from Next 16), and creates an unclaimed development instance with its credentials in `.env.local`. See the `pontive-start` skill or https://www.pontive.com/auth.md. It never overwrites a file; it reports what to add by hand. |
+| An instance, and wants the embedded sign-in widgets | The quickstart: browser mode, no client secret, auth endpoints served from the app's own origin under `/__pontive`. |
+| An instance, and wants the server to sign in and refresh | Server sessions, confidential mode: `clientSecret` and `sessionSecret`. |
+
+Use a **development** instance (auth domain `…-<instance>.auth.<region>.pontive.dev`) while building.
+
+## 2. Browser mode (the quickstart), in short
+
+```sh
+npm install @pontive/pontkit-nextjs
+```
+
+```sh title=".env.local"
+PONTIVE_AUTH_HOST=acme-x7k2p9qa-dev.auth.us.pontive.dev   # server only, never NEXT_PUBLIC_
+NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN=/__pontive
+NEXT_PUBLIC_PONTIVE_APP_ID=app_...
+NEXT_PUBLIC_PONTIVE_API_BASE_URL=https://api.us.pontive.com   # the instance's region
+```
+
+```js title="next.config.mjs"
+import { authProxyRewrites } from "@pontive/pontkit-nextjs/server";
+
+export default {
+  async rewrites() {
+    return authProxyRewrites({ authHost: process.env.PONTIVE_AUTH_HOST });
+  },
+};
+```
+
+```tsx title="components/providers.tsx"
+"use client";
+import { Provider } from "@pontive/pontkit-nextjs";
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <Provider
+      domain={process.env.NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN!}
+      appId={process.env.NEXT_PUBLIC_PONTIVE_APP_ID!}
+      apiBaseUrl={process.env.NEXT_PUBLIC_PONTIVE_API_BASE_URL!}
+      signinUrl="/signin"
+      signupUrl="/signup"
+      signinRedirectUrl="/"
+      scope="openid email profile offline_access pontive:me:read pontive:me:manage"
+    >
+      {children}
+    </Provider>
+  );
+}
+```
+
+Pages `app/signin/page.tsx` and `app/signup/page.tsx` are client components rendering `<Signin />`
+and `<Signup />`. The header uses `<SignedIn>`, `<SignedOut>` and `<AccountMenu />`. For the server,
+`lib/pontive.ts` builds `pontiveAuth({ issuer: \`https://${PONTIVE_AUTH_HOST}\`, clientId, authPath })`
+lazily, `proxy.ts` (Next 16; `middleware.ts` exporting `middleware` on Next 15) returns
+`pontive().middleware(req)` with a matcher that excludes `__pontive`, and
+`app/api/auth/[...pontive]/route.ts` forwards `GET` and `POST` to `pontive().handlers`. Copy those
+three files from the quickstart exactly.
+
+Read the session in a server component:
+
+```tsx
+const session = await pontive().auth();   // null when signed out
+session?.user.email;
+session?.organization;                     // { id, roles, permissions } or null
+```
+
+## 3. Rules
+
+- **Never put a secret in a `NEXT_PUBLIC_` variable** or in client code. The app id and auth domain
+  are public; `PONTIVE_CLIENT_SECRET`, `PONTIVE_SESSION_SECRET` and `PONTIVE_SECRET_KEY` are not.
+  With `pontiveAuth()` and no config, render the provider with `{...await pontive.providerProps()}`
+  from a server component, so the browser needs no `NEXT_PUBLIC_` copy at all.
+- Components use hooks: mount them from a `"use client"` file.
+- Register the app's **allowed origins**: `https://localhost:3000` for `next dev --experimental-https`,
+  and every deployed URL. An unregistered origin is `403 permission_denied`.
+- `<AccountMenu>` needs `offline_access pontive:me:read pontive:me:manage` allowed on the app and
+  refresh tokens on. `scope` replaces the default, so keep `openid email profile` in it.
+- `apiBaseUrl` is the absolute regional management API (`https://api.<region>.pontive.com`), never
+  the proxy path.
+- Confidential mode: register `https://<origin>/api/auth/callback` as a redirect URI and
+  `https://<origin>/login` as a post-logout redirect URI. Sign-in starts at `/api/auth/login`.
+- Keep only one thing spending the refresh token: the browser SDK in browser mode, the server in
+  confidential mode. Never refresh by hand.
+
+## 4. Check it
+
+```sh
+curl -ik -X POST https://localhost:3000/__pontive/oauth2/token
+# 400 "grant_type is required": the rewrite reaches the auth server. HTML back: it did not match.
+```
+
+Next: organizations and roles (`pontive-organizations-and-roles` skill), calling your own API
+(`pontive-protect-api`), app-builder previews (`pontive-builder-previews`).

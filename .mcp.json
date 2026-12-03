@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pontive": {
+      "type": "http",
+      "url": "https://mcp.pontive.com/mcp"
+    },
+    "pontive-docs": {
+      "type": "http",
+      "url": "https://www.pontive.com/docs/mcp"
+    }
+  }
+}

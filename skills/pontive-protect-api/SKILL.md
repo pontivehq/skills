@@ -1,12 +1,14 @@
 ---
 name: pontive-protect-api
-description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with @pontive/pontkit-server's resource server in TypeScript or with any JWT library and the instance's JWKS (Python, Go), or by introspection. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive. For an MCP server use pontive-protect-mcp-server.
+description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/pontkit-server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive. For an MCP server use pontive-protect-mcp-server.
 ---
 
 # Protect an API with Pontive
 
-Read first: https://www.pontive.com/docs/guides/protect-an-api.md (TypeScript, Python, Go,
-introspection, the claims). API reference: https://www.pontive.com/docs/api-reference/management/registered-apis.md
+Read first: https://www.pontive.com/docs/guides/protect-an-api.md (TypeScript, Python, Go, any other
+language, introspection, the claims). Python in depth: https://www.pontive.com/docs/python/protect-an-api.md
+(FastAPI, Flask, Django; `pontive-python` skill). Go in depth:
+https://www.pontive.com/docs/go/protect-an-api.md (net/http, chi, echo, gin; `pontive-go` skill). API reference: https://www.pontive.com/docs/api-reference/management/registered-apis.md
 
 ## 1. Register the API on the instance
 
@@ -61,13 +63,44 @@ export async function GET(request: Request) {
 Express: `requireBearer(rs, { scopes: ["files:read"] })` from
 `@pontive/pontkit-server/resource-server/express`, then `req.principal`.
 
-Python (PyJWT) and Go (`golang-jwt` + `keyfunc`): copy the guide's verifier. There is no Pontive
-SDK for them; never skip the `typ`, `aud` or scope check.
+Python, with `pip install "pontive[fastapi]"` (or `[flask]`, `[django]`):
+
+```python
+import os
+from fastapi import Depends, FastAPI
+from pontive import Principal, ResourceServer
+from pontive.fastapi import add_resource_server, require_bearer
+
+rs = ResourceServer(issuer=os.environ["PONTIVE_ISSUER"], resource="https://api.acme.com",
+                    scopes=["files:read", "files:write"])
+app = FastAPI()
+add_resource_server(app, rs)
+
+@app.get("/files")
+async def files(principal: Principal = Depends(require_bearer(rs, scopes=["files:read"]))):
+    return {"sub": principal.sub, "org": principal.org_id}
+```
+
+Go, with `go get github.com/pontivehq/pontive-go`:
+
+```go
+rs, err := resourceserver.New(resourceserver.Config{
+	Issuers:  []string{os.Getenv("PONTIVE_ISSUER")},
+	Resource: "https://api.acme.com",
+	Scopes:   resourceserver.ScopeKeys("files:read", "files:write"),
+})
+mux.Handle("GET /files", rs.RequireBearer(resourceserver.BearerOptions{Scopes: []string{"files:read"}})(files))
+http.ListenAndServe(":8080", rs.WellKnown(mux)) // resourceserver.PrincipalFrom(r.Context()) in files
+```
+
+Both also take roles and permissions per route (`403 insufficient_permission` on a miss). Any other
+language: a JWT library against the instance's JWKS, making every check in the table; never skip the
+`typ`, `aud` or scope check.
 
 ## The caller
 
 `Principal`: `sub` (`usr_…`, `svc_…` or `agt_…`), `kind`, `clientId`, `orgId`, `roles`,
-`permissions`, `scopes`, `isDelegated`, `actor`. Token claims: `org_id`, `roles`, `permissions`,
+`permissions`, `scopes`, `isDelegated`, `actor` (`snake_case` in Python, `Sub`, `OrgID`, … in Go). Token claims: `org_id`, `roles`, `permissions`,
 `scope`, `instance`, `client_id`, and `act` on delegated tokens.
 
 ## Rules
@@ -77,7 +110,8 @@ SDK for them; never skip the `typ`, `aud` or scope check.
 - **Scopes are consent, not permission.** Check `permissions` (or ask Pontive) before a write.
 - **A delegated token is not the user.** When `isDelegated` is true, `sub` is the user and
   `actor.sub` the agent; never act on `sub` alone. Check with `createAuthorizationClient` from
-  `@pontive/pontkit-server/authorization`, which evaluates the pair (`pontive-agents-and-delegation`).
+  `@pontive/pontkit-server/authorization` (`AuthorizationClient` in Python, `authz` in Go), which
+  evaluates the pair (`pontive-agents-and-delegation`).
 - Object-level questions (this document, another organization, a change seconds ago) go to the
   authorization API, not the token: `pontive-organizations-and-roles`.
 - Read `jwks_uri` from discovery rather than hard-coding `/oauth2/jwks.json`.

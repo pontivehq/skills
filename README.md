@@ -71,8 +71,10 @@ copilot plugin install pontive@pontive
 | `pontive-start` | Start with no Pontive account: an unclaimed development instance from `npx pontive@latest init` or one API call, and the claim link |
 | `pontive-nextjs` | Add sign-in, sessions and the account menu to a Next.js App Router app |
 | `pontive-react` | Add sign-in and protected routes to a React single-page app (Vite) |
-| `pontive-vue` | Mount Pontive's components in a Vue 3 app (binding and dev proxy; no Vue quickstart yet) |
+| `pontive-vue` | Add sign-in, sign-up and the account menu to a Vue 3 single-page app (Vite, Vue Router) |
 | `pontive-express` | Server-side sign-in and sessions in Express, plain Node, Hono, Workers, Bun or Deno |
+| `pontive-python` | Protect a FastAPI, Flask or Django API or an MCP server, sign users in with a server-side session, check permissions, with the `pontive` package |
+| `pontive-go` | Protect a Go API (net/http, chi, echo, gin) or MCP server, sign users in with a server-side session, check permissions, with `pontive-go` |
 | `pontive-protect-api` | Accept only Pontive access tokens issued for your API, in TypeScript, Python or Go |
 | `pontive-protect-mcp-server` | Make Pontive the authorization server of your MCP server, with per-tool scopes |
 | `pontive-organizations-and-roles` | Organizations, roles, permissions, `org_id`, the claims template and fine-grained checks |

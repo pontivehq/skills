@@ -25,6 +25,18 @@ package, writes the auth route and middleware, and, when nobody is signed in to 
 unclaimed development instance and writes its credentials (section 4). It always uses the encrypted
 handoff, so no secret passes through your transcript.
 
+**A Python or Go server** has no `package.json`, which `init` reads, and does not use the Node helper
+it writes. Give it one for the run and remove both afterwards; the instance (a confidential `web` app)
+and `.env.local` are what the Python and Go SDKs need:
+
+```sh
+npm init -y && npx pontive@latest init --framework node --skip-install
+rm package.json pontive.js   # src/pontive.js when the project has a src/ folder
+```
+
+Ignore the Node steps it prints. **A Vue app** is not scaffolded by `init`: use section 2 with
+`"app": { "type": "spa" }`.
+
 **Agent mode is automatic** when `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `CI`
 is set, or with `--json`: no prompts, one JSON object on stdout, the claim link printed instead of a
 browser opened. Writes outside `.env.local`, `.pontive/` and the files `init` scaffolds need `--yes`.
@@ -171,9 +183,13 @@ Any JOSE library does the same: `jose`'s `compactDecrypt` in JavaScript, `go-jos
 
 The app's server reads the variables of section 4. With pontkit (`@pontive/pontkit-nextjs`,
 `@pontive/pontkit-server`) nothing more is needed: `pontiveAuth()` reads them when its config leaves
-them out. Pass the client id to browser code from the server; never copy a secret into a
-`NEXT_PUBLIC_` or `VITE_` variable. The quickstarts: https://www.pontive.com/docs/quickstart/nextjs.md and
-https://www.pontive.com/docs/quickstart/react.md.
+them out. The Python (`pontive`) and Go (`github.com/pontivehq/pontive-go`) SDKs read the same
+variables, but from the process environment only: load `.env.local` first (python-dotenv in Python,
+`set -a; . ./.env.local; set +a` before `go run`). Pass the client id to browser code from the server;
+never copy a secret into a `NEXT_PUBLIC_` or `VITE_` variable. The quickstarts:
+https://www.pontive.com/docs/quickstart/nextjs.md, https://www.pontive.com/docs/quickstart/react.md,
+https://www.pontive.com/docs/quickstart/vue.md, https://www.pontive.com/docs/quickstart/express.md,
+https://www.pontive.com/docs/python/sign-in.md and https://www.pontive.com/docs/go/sign-in.md.
 
 To configure the instance (apps, roles, organizations, users), connect the Pontive MCP server,
 `https://mcp.pontive.com/mcp`, with the secret key: https://www.pontive.com/docs/guides/pontive-mcp-server.md.

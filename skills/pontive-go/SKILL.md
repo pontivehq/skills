@@ -1,0 +1,125 @@
+---
+name: pontive-go
+description: Add Pontive to a Go server with github.com/pontivehq/pontive-go - verify Pontive access tokens on a net/http, chi, echo or gin API or an MCP server (resourceserver), sign users in with a server-side session (serverauth), and check permissions or filter RAG results (authz). Use when the user wants authentication, sign-in, a protected API or an MCP server with Pontive in Go.
+---
+
+# Pontive in Go
+
+Module: `github.com/pontivehq/pontive-go`, Go 1.24+, **pre-1.0** (`v0.x`: pin the version). One
+dependency, go-jose. It is pontkit-server in Go: the same options in Go case, the same `PONTIVE_*`
+variables, the same error codes and the same session cookie.
+
+```sh
+go get github.com/pontivehq/pontive-go
+```
+
+| Package | For |
+| --- | --- |
+| `resourceserver` | APIs and MCP servers that accept Pontive access tokens |
+| `serverauth` | Web apps: sign-in routes, an encrypted session cookie, safe refresh |
+| `authz` | Permission checks and listings, `FilterAccessible` for RAG |
+| `pontive` (root) | `SecretKey`, `TokenFunc`, `ClientCredentials`, the `Env*` names |
+
+Read before writing code (each is Markdown at that URL):
+
+- Overview, errors, Go-specific differences, starting without an account: https://www.pontive.com/docs/go.md
+- Protect an API (net/http, chi, echo, gin): https://www.pontive.com/docs/go/protect-an-api.md
+- Sign-in and sessions: https://www.pontive.com/docs/go/sign-in.md
+- MCP servers: https://www.pontive.com/docs/go/mcp-server.md
+- Permission checks and RAG: https://www.pontive.com/docs/go/permission-aware-rag.md
+
+Shape: a `Config` struct per constructor (zero fields take the defaults), a trailing optional options
+struct per call, a `context.Context` on every call that does I/O, middleware as
+`func(http.Handler) http.Handler`, no package state (create each object once and share it).
+
+## An API that accepts Pontive tokens
+
+```go
+rs, err := resourceserver.New(resourceserver.Config{
+	Issuers:  []string{os.Getenv("PONTIVE_ISSUER")}, // https://<auth-domain>
+	Resource: "https://api.acme.com",                // exactly as registered
+	Scopes:   resourceserver.ScopeKeys("files:read", "files:write"),
+})
+if err != nil {
+	log.Fatal(err)
+}
+read := rs.RequireBearer(resourceserver.BearerOptions{Scopes: []string{"files:read"}})
+mux := http.NewServeMux()
+mux.Handle("GET /files", read(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p := resourceserver.PrincipalFrom(r.Context())
+	_ = json.NewEncoder(w).Encode(map[string]any{"caller": p.Sub, "organization": p.OrgID})
+})))
+log.Fatal(http.ListenAndServe(":8080", rs.WellKnown(mux))) // WellKnown: the protected resource metadata
+```
+
+- chi: `r.Use(rs.RequireBearer())`, `r.With(...)`. echo: `echo.WrapMiddleware(rs.RequireBearer(...))`.
+  gin: an eight-line adapter, in the protect-an-api page; do not invent a gin package.
+- `BearerOptions{Scopes, Roles, Permissions}`: every one must be held. A missing role or permission
+  is `403 insufficient_permission`.
+- `rs.Verify(r, opts)` / `rs.VerifyToken(ctx, token, opts)` return `*Principal` or an error:
+  `*resourceserver.BearerError` (`WriteResponse(w)`), matched with `errors.Is` against
+  `ErrMissingToken`, `ErrInvalidToken`, `ErrInsufficientScope`, `ErrInsufficientPermission` and causes
+  such as `ErrExpired`, `ErrAudience`; `ErrKeysUnavailable` is a `503`, not a bad token.
+
+## Sign-in for a web app
+
+```go
+auth, err := serverauth.New(serverauth.Config{}) // PONTIVE_*; BaseURL behind a proxy
+if err != nil {
+	log.Fatal(err)
+}
+mux.Handle("GET /dashboard", auth.RequireSession(dashboard)) // serverauth.SessionFrom(r.Context())
+log.Fatal(http.ListenAndServe(":3000", auth.Middleware(mux)))  // serves /api/auth/*, refreshes first
+```
+
+- The SDK reads the **process environment only**: `PONTIVE_ISSUER`, `PONTIVE_CLIENT_ID`,
+  `PONTIVE_CLIENT_SECRET`, `PONTIVE_SESSION_SECRET` (32+ random characters you generate). Load
+  `.env.local` first (`set -a; . ./.env.local; set +a`).
+- Routes: `/api/auth/login` (`returnTo`, `organization_id`, `login_hint`), `/api/auth/callback`,
+  `/api/auth/logout`, `/api/auth/switch-organization`. Links: `auth.LoginPath(returnTo)`,
+  `auth.LogoutPath()`, `auth.SwitchOrganizationPath(orgID, returnTo)`.
+- Register `https://<origin>/api/auth/callback` (and `http://localhost/api/auth/callback`, any port
+  on a development instance) as a redirect URI and `https://<origin>/login` as a post-logout redirect
+  URI; give the app a `/login` page for `?error=`.
+- `Session`: `User`, `AccessToken`, `ExpiresAt` (`time.Time`), `Organization` (`ID`, `Roles`,
+  `Permissions` or nil), `Claims`.
+- No `ClientSecret` means browser mode, which reads a cookie only an **auth proxy in front of the Go
+  server** (CDN, ingress, nginx; Vite in development) makes first-party. The SDK has no proxy.
+
+## MCP servers (official Go MCP SDK)
+
+Wrap the SDK's `auth.RequireBearerToken` verifier over `rs.VerifyToken`, and mount
+`rs.RequireBearer()` **before** `rs.RequireToolScopes()`, which reads the principal it sets:
+
+```go
+mux.Handle("/mcp", rs.RequireBearer()(rs.RequireToolScopes()(bearer(handler))))
+```
+
+`RequireToolScopes` without `RequireBearer` before it answers `500`. The full server is in the MCP page.
+
+## Permission checks and RAG
+
+```go
+az, err := authz.New(authz.Config{ManagementURL: "https://api.us.pontive.com", Issuer: issuer,
+	Credential: pontive.ClientCredentials{ClientID: "svc_...", ClientSecret: os.Getenv("PONTIVE_SVC_SECRET")}})
+ok, err := az.Check(ctx, p, "doc:write", authz.Resource{Type: "doc", ID: docID})
+kept, err := authz.FilterAccessible(ctx, az, p, chunks, func(c Chunk) string { return c.DocID },
+	authz.FilterOptions{ResourceType: "doc", Permission: "doc:read"}) // Threshold: authz.AlwaysList / AlwaysCheck
+```
+
+`FilterAccessible` is a function, not a method (Go methods cannot be generic).
+
+## Without a Pontive account
+
+`npx pontive@latest init` needs a `package.json` and writes a Node helper a Go app does not use:
+`npm init -y && npx pontive@latest init --framework node --skip-install`, then
+`rm package.json pontive.js`. Or the one API call in https://www.pontive.com/auth.md (`pontive-start`).
+
+## Rules
+
+- Secrets only in server-side environment variables, never in a response, a log or a committed file.
+- `resourceserver` and `authz` read no environment: set their `Config`.
+- Tenant data keys on `OrgID`, never `Sub`. A delegated principal (`IsDelegated`) is never acted on by
+  `Sub` alone: check it with `authz`, which sends the token (`pontive-agents-and-delegation`).
+- There is no management API client in this release, and no auth proxy, keyless mode or
+  `providerProps`; do not invent them.

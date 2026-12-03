@@ -9,8 +9,10 @@ Package: `@pontive/pontkit-server`. Its default entry, `createServerAuth()`, run
 routes and keeps the session in an encrypted HttpOnly cookie, on Web `Request`/`Response`. It is a
 **confidential** app: the server holds a client secret, signs in and refreshes.
 
-Read: https://www.pontive.com/docs/sdk/server-sessions.md (the confidential mode, organizations,
-and *Other frameworks*).
+Read: https://www.pontive.com/docs/quickstart/express.md (the Express quickstart: the CLI path, the
+same module by hand, the routes, protected pages, the session, deploying), and
+https://www.pontive.com/docs/sdk/server-sessions.md (the modes, organizations, and *Other
+frameworks*).
 
 ## Fastest: let the CLI write it
 
@@ -36,7 +38,18 @@ app.get("/", (req, res) => {
   const session = (req as any).pontiveSession;
   res.send(session ? `Hello ${session.user.email}` : `<a href="/api/auth/login">Sign in</a>`);
 });
+
+// A page only signed-in users see: anyone else goes to sign in and comes back.
+app.get("/dashboard", (req, res, next) => {
+  if (!(req as any).pontiveSession) return res.redirect(`/api/auth/login?returnTo=${encodeURIComponent(req.originalUrl)}`);
+  next();
+}, (req, res) => res.send("Only signed-in users see this."));
 ```
+
+The quickstart types `req.pontiveSession` with `declare global { namespace Express { interface
+Request { pontiveSession?: Session | null } } }` instead of `as any`. Type-check with
+`"moduleResolution": "bundler"`: under `node16`/`nodenext` the package's types read as `any` in
+1.22.1.
 
 Those helpers are code the CLI writes into the app, not exports of the package: do not import
 `pontiveRoutes` from `@pontive/pontkit-server`.
@@ -78,5 +91,7 @@ CLI's generated `pontive.ts` does.
 - Only the server spends the refresh token. Do not add a browser SDK that refreshes too.
 - Organizations: `/api/auth/login?organization_id=org_…` starts in one; `session.organization` is
   `{ id, roles, permissions }` or `null` (`pontive-organizations-and-roles` skill).
-- Python and Go have no Pontive SDK for sign-in. Use a standard OIDC library against the instance's
-  issuer, and say that it is not a documented Pontive path.
+- Failed sign-ins land on `/login?error=…` and sign-out ends there: give the app a `/login` page.
+- Python and Go servers have their own SDKs with the same routes, variables and cookie: the
+  `pontive-python` and `pontive-go` skills. A Node, Python and Go app on one host with the same cookie
+  name, session secret and app read each other's sessions.

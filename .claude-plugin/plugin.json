@@ -1,7 +1,7 @@
 {
   "name": "pontive",
   "version": "1.0.0",
-  "description": "Add Pontive sign-in, sessions, organizations and roles to your app, protect APIs and MCP servers, give AI agents delegated access, use Pontive with Supabase and app-builder previews, and migrate users from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth. Includes the Pontive MCP server and the Pontive docs MCP server.",
+  "description": "Add Pontive sign-in, sessions, organizations and roles to your app (Next.js, React, Vue, Express, Python or Go), protect APIs and MCP servers in TypeScript, Python or Go, give AI agents delegated access, use Pontive with Supabase and app-builder previews, and migrate users from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth. Includes the Pontive MCP server and the Pontive docs MCP server.",
   "author": {
     "name": "Pontive",
     "url": "https://www.pontive.com"
@@ -21,6 +21,11 @@
     "react",
     "vue",
     "express",
+    "python",
+    "fastapi",
+    "django",
+    "flask",
+    "go",
     "organizations",
     "rbac",
     "mcp",

@@ -111,7 +111,7 @@ and see section 7. `201` answers:
   "app_id": "app_01jf…",
   "encrypted_secrets": "eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIs…",
   "expires_at": "2026-12-09T10:00:00Z",
-  "limits_url": "https://docs.pontive.com/unclaimed-instances#limits"
+  "limits_url": "https://www.pontive.com/docs/unclaimed-instances#limits"
 }
 ```
 

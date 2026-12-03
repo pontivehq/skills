@@ -28,11 +28,16 @@ its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/packag
   map source roles with `--role-map source_role=pontive_role,…` (e.g. Clerk
   `org:admin=owner,org:member=member`); roles other than `owner` and `admin` must exist on the
   `org` type first. A member holding an unmapped role is left out (`role_not_mapped`).
+- Root roles, the user's roles on the instance outside any organization: a user line's `root_roles`
+  (Cognito's groups are exported there). The same `--role-map` maps them, and `import` adds each
+  imported user to the root with them once the user exists; the roles must exist on the `root` type
+  first (`POST /v1/authz/resource-types/root/roles`). A user holding an unmapped one gets none of
+  them (`role_not_mapped`) but is still imported; `owner` is never granted this way.
 - Users without an email are left out: Pontive requires one.
 
 ## With the CLI (preferred)
 
-`pontive` 1.19+ on npm. Credentials come from the environment, never flags:
+`pontive` 1.21+ on npm. Credentials come from the environment, never flags:
 `PONTIVE_SECRET_KEY` (the **development** instance's `pontive_sk_test_…` first) plus the provider's own.
 
 ```sh
@@ -56,7 +61,7 @@ run, show the user its report, and apply only when they agree.** Imports are res
 | `clerk` | Backend API | `CLERK_SECRET_KEY` | dashboard CSV export, `--csv <file>` (TOTP too) | yes |
 | `supabase` | `auth.users`, `auth.identities`, `auth.mfa_factors` | `SUPABASE_DB_URL`; run with `npx -p pontive -p pg pontive …` | bcrypt, TOTP | no |
 | `firebase` | Admin SDK `listUsers` | `GOOGLE_APPLICATION_CREDENTIALS`; `-p firebase-admin` | Firebase scrypt: put the project's hash parameters on the source (`--salt-separator --rounds --mem-cost`, `FIREBASE_SIGNER_KEY`) and check one with `source validate` | no |
-| `cognito` | `ListUsers`, groups into `metadata.cognito_groups` | AWS credentials, `--user-pool-id`; `-p @aws-sdk/client-cognito-identity-provider` | **none**: Cognito exports no hashes, users set a new password by email | no |
+| `cognito` | `ListUsers`; groups as root roles (`root_roles`, mapped with `--role-map`) and `metadata.cognito_groups` | AWS credentials, `--user-pool-id`; `-p @aws-sdk/client-cognito-identity-provider` | **none**: Cognito exports no hashes, users set a new password by email | no: groups are pool-wide |
 
 Never commit the export, print a hash or TOTP secret, or keep the file after import.
 

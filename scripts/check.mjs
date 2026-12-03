@@ -194,6 +194,49 @@ if (!offline) {
   }
 }
 
+// ---------------------------------------------------------------- allowlist
+
+// What an agent reads and acts on (the skills, the AGENTS.md snippet and the
+// plugin manifests, MCP servers included) may only name Pontive's own hosts,
+// this repository, documentation placeholders and local addresses. A link or
+// MCP server slipped in anywhere else would steer every installing agent, so
+// a new host needs an entry here, reviewed like any other change.
+const AGENT_FACING = ["skills", "snippets", ".claude-plugin", ".cursor-plugin", ".codex-plugin", ".agents", "plugin.json", ".mcp.json", "mcp.json"];
+const ALLOWED_HOSTS = [
+  /^(?:[a-z0-9-]+\.)*pontive\.(?:com|app|dev)$/, // Pontive's hosts, auth domains included
+  /^(?:[a-z0-9-]+\.)*acme\.com$/, // the docs' example customer
+  /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/, // the developer's own machine
+  /^(?:[a-z0-9*-]+\.)*example\.(?:com|net|org)$/, // RFC 2606 reserved examples
+  /^agent-plugins\.org$/, // manifest $schema
+];
+const ALLOWED_URLS = [
+  /^https:\/\/github\.com\/pontivehq\//, // this repository and its siblings
+  /^https:\/\/www\.npmjs\.com\/package\/(?:pontive|@pontive\/)/, // Pontive's own packages
+];
+const placeholder = (host) => /[<{]/.test(host); // <auth-domain>, api.{region}.pontive.com
+// A host that is nothing but a placeholder (<auth-domain>, <origin>,
+// ${PONTIVE_AUTH_HOST}) names no real host: the reader fills in their own.
+const wholePlaceholder = (host) => /^(?:<[^>]*>|\$?\{[^}]*\})(?::\d+)?\\?$/.test(host);
+
+for (const entry of AGENT_FACING) {
+  const full = path.join(root, entry);
+  if (!existsSync(full)) continue;
+  const files = statSync(full).isDirectory() ? walk(full) : [full];
+  for (const file of files) {
+    for (const m of readFileSync(file, "utf8").matchAll(/https?:\/\/([^/\s)`"'|,]+)[^\s)`"'|,]*/g)) {
+      const [url, host] = m;
+      if (wholePlaceholder(host)) continue;
+      if (placeholder(host)) {
+        const literal = host.replace(/<[^>]*>|\{[^}]*\}/g, "x");
+        if (!ALLOWED_HOSTS.some((re) => re.test(literal))) fail(file, `${url}: a placeholder host outside Pontive's domains`);
+        continue;
+      }
+      if (ALLOWED_HOSTS.some((re) => re.test(host)) || ALLOWED_URLS.some((re) => re.test(url))) continue;
+      fail(file, `${url}: ${host} is not on the allowlist (scripts/check.mjs ALLOWED_HOSTS); agent-facing files name only Pontive's hosts`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(errors.map((e) => `✗ ${e}`).join("\n"));
   process.exit(1);

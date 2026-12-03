@@ -1,0 +1,41 @@
+name: Evals dispatch
+
+# When the skills change on main, asks revotech-group/pontive-conformance to run
+# its agent evals against this commit: Claude Code builds fixture apps with
+# these skills installed, and deterministic graders score the result.
+#
+# Needs the CONFORMANCE_DISPATCH_TOKEN secret: a fine-grained token for
+# revotech-group/pontive-conformance with Contents read and write. Without it
+# this job warns and succeeds. It uses no actions, only the runner's gh CLI.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - "snippets/**"
+      - ".mcp.json"
+      - "mcp.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask pontive-conformance to run its agent evals
+        env:
+          GH_TOKEN: ${{ secrets.CONFORMANCE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::CONFORMANCE_DISPATCH_TOKEN is not set: the agent evals were not asked to run"
+            exit 0
+          fi
+          gh api --method POST repos/revotech-group/pontive-conformance/dispatches \
+            -f event_type=skills-changed \
+            -f "client_payload[sha]=$GITHUB_SHA" \
+            -f "client_payload[repository]=$GITHUB_REPOSITORY"
+          echo "Evals requested for $GITHUB_SHA: https://github.com/revotech-group/pontive-conformance/actions/workflows/evals.yml" >> "$GITHUB_STEP_SUMMARY"

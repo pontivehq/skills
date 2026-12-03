@@ -109,7 +109,7 @@ hold). Base `https://api.<region>.pontive.com/v1`.
 - Import into a development instance first and sign in as a migrated user before touching production.
 - A run's options are fixed when it is created, which the first dry run does: changing a flag
   before anything is applied makes the CLI start a new run; after a batch is applied it is refused.
-- Every imported user fires `pontive.user.created` unless the run turns events off (`--no-events`):
+- Every imported user fires `user.created` unless the run turns events off (`--no-events`):
   warn the user if webhooks send welcome emails.
 - Not covered here: Lovable Cloud, Replit Auth, Better Auth (no exporter; write the NDJSON yourself
   if their data is reachable), lazy migration and session carry-over (not built).

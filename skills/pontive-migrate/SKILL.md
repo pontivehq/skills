@@ -8,7 +8,9 @@ description: Migrate users, password hashes, TOTP, social sign-ins and organizat
 Two halves: **move the users** (this skill), then **switch the app** to pontkit (`pontive-nextjs`,
 `pontive-react`, `pontive-express`, `pontive-protect-api`).
 
-API reference: https://www.pontive.com/docs/api-reference/management/user-imports.md and
+Guides, one per provider with the SDK swap and cutover: https://www.pontive.com/docs/guides/migrate.md,
+then `…/docs/guides/migrate/<auth0|clerk|firebase|supabase|cognito|nextauth>.md`. API reference:
+https://www.pontive.com/docs/api-reference/management/user-imports.md and
 https://www.pontive.com/docs/api-reference/management/migration-sources.md. The CLI's full manual is
 its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/package/pontive.
 
@@ -22,7 +24,10 @@ its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/packag
 - TOTP secrets and recovery codes (with `--totp-app app_…`), Google, GitHub, Apple and OIDC
   identities (with `--identity-connection google=app_…:google`); without those, users re-enroll or
   re-link by verified email at first sign-in. Microsoft and Entra identities are left out.
-- Organizations with members and roles, after their users. A new organization needs an `owner`.
+- Organizations with members and roles, after their users. A new organization needs an `owner`:
+  map source roles with `--role-map source_role=pontive_role,…` (e.g. Clerk
+  `org:admin=owner,org:member=member`); roles other than `owner` and `admin` must exist on the
+  `org` type first. A member holding an unmapped role is left out (`role_not_mapped`).
 - Users without an email are left out: Pontive requires one.
 
 ## With the CLI (preferred)
@@ -62,8 +67,12 @@ own adapter tables and write `pontive-users/v1` NDJSON, one user per line:
 
 ```json
 {"format":"pontive-users/v1","source_type":"nextauth"}
-{"kind":"user","legacy_subject":"<users.id>","email":"jane@acme.com","email_verified":true,"name":"Jane","external_identities":[{"connection_type":"github","provider_user_id":"<accounts.providerAccountId>"}]}
+{"kind":"user","legacy_subject":"<users.id>","external_id":"<users.id>","email":"jane@acme.com","email_verified":true,"name":"Jane","external_identities":[{"connection_type":"github","provider_user_id":"<accounts.providerAccountId>"}]}
 ```
+
+The guide https://www.pontive.com/docs/guides/migrate/nextauth.md has the one `psql` query that
+writes this file from the adapter's tables (`users`/`accounts`; Prisma `"User"`/`"Account"`; Drizzle
+`"user"`/`"account"`).
 
 - OAuth accounts (`accounts.provider` `google`, `github`, `apple`, or another OIDC provider as
   `oidc`) become `external_identities`; pass `--identity-connection` for each type on import.
@@ -91,7 +100,8 @@ hold). Base `https://api.<region>.pontive.com/v1`.
 ## Rules
 
 - Import into a development instance first and sign in as a migrated user before touching production.
-- Each run's options are fixed once its first batch is applied.
+- A run's options are fixed when it is created, which the first dry run does: changing a flag
+  before anything is applied makes the CLI start a new run; after a batch is applied it is refused.
 - Every imported user fires `pontive.user.created` unless the run turns events off (`--no-events`):
   warn the user if webhooks send welcome emails.
 - Not covered here: Lovable Cloud, Replit Auth, Better Auth (no exporter; write the NDJSON yourself

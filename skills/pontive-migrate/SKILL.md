@@ -29,10 +29,12 @@ its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/packag
   `org:admin=owner,org:member=member`); roles other than `owner` and `admin` must exist on the
   `org` type first. A member holding an unmapped role is left out (`role_not_mapped`).
 - Root roles, the user's roles on the instance outside any organization: a user line's `root_roles`
-  (Cognito's groups are exported there). The same `--role-map` maps them, and `import` adds each
-  imported user to the root with them once the user exists; the roles must exist on the `root` type
-  first (`POST /v1/authz/resource-types/root/roles`). A user holding an unmapped one gets none of
-  them (`role_not_mapped`) but is still imported; `owner` is never granted this way.
+  (Cognito's groups are exported there). The same `--role-map` maps them, and the import grants
+  them with the user in the same batch (`pontive` 1.22+; the key needs `sys:root:grant`); the roles
+  must exist on the `root` type first (`POST /v1/authz/resource-types/root/roles`). A user holding
+  an unmapped one gets none of them (`role_not_mapped`) but is still imported; `owner` is never
+  granted this way (`owner_requires_transfer`), nor any role to a deactivated user
+  (`user_not_active`). Without the CLI, `import_users` takes the same `root_roles`.
 - Users without an email are left out: Pontive requires one.
 
 ## With the CLI (preferred)

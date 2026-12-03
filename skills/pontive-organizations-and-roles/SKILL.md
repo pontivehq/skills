@@ -64,6 +64,9 @@ fallbacks and quoted literals:
   3,072 bytes rendered fails the issuance. `private_metadata` is never readable.
 - Preview without saving: `POST /v1/apps/{app_id}/claims-template/preview` with `user_id` and
   optional `organization_id`.
+- Read them on the server from `session.claims` (`pontive().auth()` in Next.js or the server SDK, pontkit 1.21+)
+  or the resource server's `principal.claims`: every claim of the access token, as
+  `Record<string, unknown>`, so check a value's type before using it. No need to decode the token.
 - ID tokens are not affected. A token issued to an agent, one acting for a user included, does not carry your app's template.
 
 ## Object-level checks: the authorization API

@@ -6,7 +6,7 @@ description: Add Pontive to a Go server with github.com/pontivehq/pontive-go - v
 # Pontive in Go
 
 Module: `github.com/pontivehq/pontive-go`, Go 1.24+, **pre-1.0** (`v0.x`: pin the version). One
-dependency, go-jose. It is pontkit-server in Go: the same options in Go case, the same `PONTIVE_*`
+dependency, go-jose. It is the TypeScript SDK `@pontive/server` in Go: the same options in Go case, the same `PONTIVE_*`
 variables, the same error codes and the same session cookie.
 
 ```sh
@@ -111,9 +111,12 @@ kept, err := authz.FilterAccessible(ctx, az, p, chunks, func(c Chunk) string { r
 
 ## Without a Pontive account
 
-`npx pontive@latest init` needs a `package.json` and writes a Node helper a Go app does not use:
-`npm init -y && npx pontive@latest init --framework node --skip-install`, then
-`rm package.json pontive.js`, removing only what the run created. Or the one API call in https://www.pontive.com/auth.md (`pontive-start`).
+`npx pontive@latest init` in a directory with `go.mod` (and no `package.json`) installs nothing and
+writes no Node helper: it creates an unclaimed development instance, writes the `PONTIVE_*` variables
+to `.env.local` and the claim record to `.pontive/` (never print it), gitignores both, and prints the
+next steps (`go get github.com/pontivehq/pontive-go`, then load `.env.local`). In a repo that also has
+a `package.json`, add `--framework go`. Or the one API call in https://www.pontive.com/auth.md
+(`pontive-start`).
 
 ## Rules
 

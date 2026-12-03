@@ -42,7 +42,7 @@ the server SDK; `Auth.getOrganization()` from `@pontive/oidc-client` in the brow
 ## Switching organization
 
 `<OrganizationSwitcher>` (React), `switchOrganizationPath("/api/auth", orgId, returnTo)` from
-`@pontive/pontkit-nextjs/server`, or `await Auth.switchOrganization("org_…")`. A switch to an
+`@pontive/nextjs/server`, or `await Auth.switchOrganization("org_…")`. A switch to an
 organization the user is not in is refused and leaves the session as it was. Reload data scoped to
 the old organization (`useSession()` reports `organization-changed`).
 
@@ -64,7 +64,7 @@ fallbacks and quoted literals:
   3,072 bytes rendered fails the issuance. `private_metadata` is never readable.
 - Preview without saving: `POST /v1/apps/{app_id}/claims-template/preview` with `user_id` and
   optional `organization_id`.
-- Read them on the server from `session.claims` (`pontive().auth()` in Next.js or the server SDK, pontkit 1.21+)
+- Read them on the server from `session.claims` (`pontive().auth()` in Next.js or `@pontive/server`, 1.21+)
   or the resource server's `principal.claims`: every claim of the access token, as
   `Record<string, unknown>`, so check a value's type before using it. No need to decode the token.
 - ID tokens are not affected. A token issued to an agent, one acting for a user included, does not carry your app's template.
@@ -75,7 +75,7 @@ The token is a snapshot of one organization. For a specific object, another orga
 change made seconds ago, ask AuthZEN on the request path:
 
 ```ts
-import { createAuthorizationClient } from "@pontive/pontkit-server/authorization";
+import { createAuthorizationClient } from "@pontive/server/authorization";
 
 const authz = createAuthorizationClient({
   managementUrl: "https://api.us.pontive.com",  // authz.us.pontive.com is derived from it

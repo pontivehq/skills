@@ -20,22 +20,19 @@ With Node 20 or later, in the app's directory:
 npx pontive@latest init
 ```
 
-`init` detects the framework (Next.js, Vite + React, Express, plain Node), installs the pontkit
+`init` detects the framework (Next.js, Vite + React, Express, plain Node), installs the Pontive SDK
 package, writes the auth route and middleware, and, when nobody is signed in to Pontive, creates an
 unclaimed development instance and writes its credentials (section 4). It always uses the encrypted
 handoff, so no secret passes through your transcript.
 
-**A Python or Go server** has no `package.json`, which `init` reads, and does not use the Node helper
-it writes. Give it one for the run and remove both afterwards; the instance (a confidential `web` app)
-and `.env.local` are what the Python and Go SDKs need:
-
-```sh
-npm init -y && npx pontive@latest init --framework node --skip-install
-rm package.json pontive.js   # src/pontive.js when the project has a src/ folder
-```
-
-Remove only what the run created: keep a `package.json` or `pontive.js` that was already there.
-Ignore the Node steps it prints. **A Vue app** is not scaffolded by `init`: use section 2 with
+**A Python or Go server** runs the same command. In a directory with `pyproject.toml`,
+`requirements.txt`, `setup.py` or `Pipfile`, or with `go.mod`, and no `package.json`, `init` installs
+nothing and writes no Node helper: it creates the unclaimed development instance (a confidential `web`
+app), writes the `PONTIVE_*` variables to `.env.local` and the claim record to `.pontive/`, gitignores
+both, and prints the next steps (`pip install pontive`, or `uv add pontive` / `poetry add pontive`
+when it sees `uv.lock` / `poetry.lock`; `go get github.com/pontivehq/pontive-go` for Go; then load
+`.env.local`). In a repo that also has a `package.json`, force it with `--framework python` or
+`--framework go`. **A Vue app** is not scaffolded by `init`: use section 2 with
 `"app": { "type": "spa" }`.
 
 **Agent mode is automatic** when `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `CI`
@@ -182,8 +179,8 @@ Any JOSE library does the same: `jose`'s `compactDecrypt` in JavaScript, `go-jos
 
 ## 3. Use it
 
-The app's server reads the variables of section 4. With pontkit (`@pontive/pontkit-nextjs`,
-`@pontive/pontkit-server`) nothing more is needed: `pontiveAuth()` reads them when its config leaves
+The app's server reads the variables of section 4. With the TypeScript SDK (`@pontive/nextjs`,
+`@pontive/server`) nothing more is needed: `pontiveAuth()` reads them when its config leaves
 them out. The Python (`pontive`) and Go (`github.com/pontivehq/pontive-go`) SDKs read the same
 variables, but from the process environment only: load `.env.local` first (python-dotenv in Python,
 `set -a; . ./.env.local; set +a` before `go run`). Pass the client id to browser code from the server;

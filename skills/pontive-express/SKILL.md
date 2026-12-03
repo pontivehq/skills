@@ -1,11 +1,11 @@
 ---
 name: pontive-express
-description: Add Pontive sign-in with server-side sessions to an Express or plain Node.js server, or any server on Web Request/Response (Hono, Workers, Bun, Deno), with @pontive/pontkit-server. Use when the user wants users to sign in to a server-rendered Node app with Pontive. For an API that only checks bearer tokens, use pontive-protect-api instead.
+description: Add Pontive sign-in with server-side sessions to an Express or plain Node.js server, or any server on Web Request/Response (Hono, Workers, Bun, Deno), with @pontive/server. Use when the user wants users to sign in to a server-rendered Node app with Pontive. For an API that only checks bearer tokens, use pontive-protect-api instead.
 ---
 
 # Pontive sign-in in an Express or Node server
 
-Package: `@pontive/pontkit-server`. Its default entry, `createServerAuth()`, runs Pontive's sign-in
+Package: `@pontive/server`. Its default entry, `createServerAuth()`, runs Pontive's sign-in
 routes and keeps the session in an encrypted HttpOnly cookie, on Web `Request`/`Response`. It is a
 **confidential** app: the server holds a client secret, signs in and refreshes.
 
@@ -20,7 +20,7 @@ frameworks*).
 npx pontive@latest init        # add --framework express if detection picks something else
 ```
 
-For an Express app it installs `@pontive/pontkit-server` and writes `pontive.ts` (or `.js`) exporting
+For an Express app it installs `@pontive/server` and writes `pontive.ts` (or `.js`) exporting
 `pontiveRoutes` (serves `/api/auth/login`, `/api/auth/callback`, `/api/auth/logout`) and
 `pontiveSession` (refreshes ahead of your routes and sets `req.pontiveSession`, `null` when signed
 out). For plain Node it writes `handlePontive(req, res)` for `node:http`. With no Pontive account it
@@ -47,17 +47,16 @@ app.get("/dashboard", (req, res, next) => {
 ```
 
 The quickstart types `req.pontiveSession` with `declare global { namespace Express { interface
-Request { pontiveSession?: Session | null } } }` instead of `as any`. Type-check with
-`"moduleResolution": "bundler"`: under `node16`/`nodenext` the package's types read as `any` in
-1.22.1.
+Request { pontiveSession?: Session | null } } }` instead of `as any`. The types resolve under
+`"moduleResolution": "node16"`, `"nodenext"` and `"bundler"` (1.23.0+).
 
 Those helpers are code the CLI writes into the app, not exports of the package: do not import
-`pontiveRoutes` from `@pontive/pontkit-server`.
+`pontiveRoutes` from `@pontive/server`.
 
 ## By hand
 
 ```ts
-import { createServerAuth } from "@pontive/pontkit-server";
+import { createServerAuth } from "@pontive/server";
 
 // Every field defaults to its environment variable; a value passed here wins.
 export const pontive = createServerAuth({

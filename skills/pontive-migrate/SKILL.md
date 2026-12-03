@@ -5,7 +5,7 @@ description: Migrate users, password hashes, TOTP, social sign-ins and organizat
 
 # Migrate to Pontive
 
-Two halves: **move the users** (this skill), then **switch the app** to pontkit (`pontive-nextjs`,
+Two halves: **move the users** (this skill), then **switch the app** to the Pontive SDK (`pontive-nextjs`,
 `pontive-react`, `pontive-express`, `pontive-protect-api`).
 
 Guides, one per provider with the SDK swap and cutover: https://www.pontive.com/docs/guides/migrate.md,

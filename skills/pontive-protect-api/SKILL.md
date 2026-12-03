@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-api
-description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/pontkit-server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive. For an MCP server use pontive-protect-mcp-server.
+description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive. For an MCP server use pontive-protect-mcp-server.
 ---
 
 # Protect an API with Pontive
@@ -43,7 +43,7 @@ curl -s -u "svc_...:$PONTIVE_CLIENT_SECRET" \
 TypeScript:
 
 ```ts
-import { createResourceServer } from "@pontive/pontkit-server/resource-server";
+import { createResourceServer } from "@pontive/server/resource-server";
 
 export const rs = createResourceServer({
   issuer: process.env.PONTIVE_ISSUER!,   // https://<auth-domain>, or a list
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
 ```
 
 Express: `requireBearer(rs, { scopes: ["files:read"] })` from
-`@pontive/pontkit-server/resource-server/express`, then `req.principal`.
+`@pontive/server/resource-server/express`, then `req.principal`.
 
 Python, with `pip install "pontive[fastapi]"` (or `[flask]`, `[django]`):
 
@@ -110,7 +110,7 @@ language: a JWT library against the instance's JWKS, making every check in the t
 - **Scopes are consent, not permission.** Check `permissions` (or ask Pontive) before a write.
 - **A delegated token is not the user.** When `isDelegated` is true, `sub` is the user and
   `actor.sub` the agent; never act on `sub` alone. Check with `createAuthorizationClient` from
-  `@pontive/pontkit-server/authorization` (`AuthorizationClient` in Python, `authz` in Go), which
+  `@pontive/server/authorization` (`AuthorizationClient` in Python, `authz` in Go), which
   evaluates the pair (`pontive-agents-and-delegation`).
 - Object-level questions (this document, another organization, a change seconds ago) go to the
   authorization API, not the token: `pontive-organizations-and-roles`.

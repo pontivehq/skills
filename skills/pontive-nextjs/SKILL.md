@@ -1,12 +1,12 @@
 ---
 name: pontive-nextjs
-description: Add Pontive sign-in, sessions and the account menu to a Next.js App Router app with @pontive/pontkit-nextjs. Use when the user wants authentication, sign-in or sign-up, protected pages, or the signed-in user on the server in a Next.js app with Pontive.
+description: Add Pontive sign-in, sessions and the account menu to a Next.js App Router app with @pontive/nextjs. Use when the user wants authentication, sign-in or sign-up, protected pages, or the signed-in user on the server in a Next.js app with Pontive.
 ---
 
 # Pontive in a Next.js app
 
-Package: `@pontive/pontkit-nextjs` (App Router). It brings `@pontive/pontkit-react` (the components)
-and `@pontive/pontkit-server` (sessions). Do not install `@pontive/pontkit-core`: the components load
+Package: `@pontive/nextjs` (App Router). It brings `@pontive/react` (the components)
+and `@pontive/server` (sessions). Do not install `@pontive/pontkit-core`: the components load
 from Pontive's CDN.
 
 Read before writing code:
@@ -32,7 +32,7 @@ Use a **development** instance (auth domain `…-<instance>.auth.<region>.pontiv
 ## 2. Browser mode (the quickstart), in short
 
 ```sh
-npm install @pontive/pontkit-nextjs
+npm install @pontive/nextjs
 ```
 
 ```sh title=".env.local"
@@ -43,7 +43,7 @@ NEXT_PUBLIC_PONTIVE_API_BASE_URL=https://api.us.pontive.com   # the instance's r
 ```
 
 ```js title="next.config.mjs"
-import { authProxyRewrites } from "@pontive/pontkit-nextjs/server";
+import { authProxyRewrites } from "@pontive/nextjs/server";
 
 export default {
   async rewrites() {
@@ -54,7 +54,7 @@ export default {
 
 ```tsx title="components/providers.tsx"
 "use client";
-import { Provider } from "@pontive/pontkit-nextjs";
+import { Provider } from "@pontive/nextjs";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

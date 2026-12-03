@@ -1,11 +1,11 @@
 ---
 name: pontive-react
-description: Add Pontive sign-in, protected routes and the account menu to a React single-page app built with Vite, using @pontive/pontkit-react. Use when the user wants authentication or sign-in with Pontive in a React SPA, Vite app or React Router app (not Next.js).
+description: Add Pontive sign-in, protected routes and the account menu to a React single-page app built with Vite, using @pontive/react. Use when the user wants authentication or sign-in with Pontive in a React SPA, Vite app or React Router app (not Next.js).
 ---
 
 # Pontive in a React single-page app
 
-Packages: `@pontive/pontkit-react` (provider, hooks, components; it brings `@pontive/oidc-client`)
+Packages: `@pontive/react` (provider, hooks, components; it brings `@pontive/oidc-client`)
 and, for the Vite dev-server proxy, `@pontive/pontkit-loader` as a dev dependency. Do not install
 `@pontive/pontkit-core`. For Next.js use the `pontive-nextjs` skill instead.
 
@@ -22,7 +22,7 @@ development instance (`pontive-start` skill).
 ## Setup
 
 ```sh
-npm install @pontive/pontkit-react
+npm install @pontive/react
 npm install --save-dev @pontive/pontkit-loader
 ```
 
@@ -46,7 +46,7 @@ VITE_PONTIVE_API_BASE_URL=https://api.us.pontive.com
 
 ```tsx title="src/App.tsx"
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { AccountMenu, Authenticated, Provider, SignedIn, SignedOut, Signin, Signup } from "@pontive/pontkit-react";
+import { AccountMenu, Authenticated, Provider, SignedIn, SignedOut, Signin, Signup } from "@pontive/react";
 
 function Guarded({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();

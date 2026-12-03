@@ -31,7 +31,7 @@ app's **Builder previews** card in the dashboard or with `PATCH /v1/apps/{app_id
 | `bolt` | `*.bolt.host`, `*.webcontainer-api.io`, `*.local-credentialless.webcontainer-api.io`, `*.local-corp.webcontainer-api.io` |
 | `codesandbox` | `*.csb.app` |
 
-Nothing else to register. On such a host the SDKs (`@pontive/oidc-client` 1.11+, `@pontive/pontkit-server`
+Nothing else to register. On such a host the SDKs (`@pontive/oidc-client` 1.11+, `@pontive/server`
 1.17+) sign in through the hosted preview callback
 `https://<auth-domain>/oauth2/preview-callback?origin=<preview origin>`, which hands the response
 back to the page by `postMessage`; embedded sign-in, CORS, `/v1/me` and logout admit the preview
@@ -57,7 +57,7 @@ Development instances accept `https://*.preview.example.com/callback`:
 - `@pontive/oidc-client` opens provider steps in a **popup** when framed or on a builder host
   (`popup: "auto" | "always" | "never"`, passed through the provider's `config`, never by calling
   `Auth.configure()`). Ask the user to allow pop-ups for the builder's site.
-- Server sessions (`@pontive/pontkit-server`): on a preview host the login route uses the hosted
+- Server sessions (`@pontive/server`): on a preview host the login route uses the hosted
   callback (`previewCallback: "auto"`) and answers a **Sign in** button that opens the popup; or call
   `openSignInPopup("/api/auth/login?popup=1")` from `@pontive/oidc-client`. Its own cookies become
   `SameSite=None; Secure` there (`iframeSafe: "auto"`).

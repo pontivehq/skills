@@ -80,7 +80,7 @@ if (caller.isDelegated) {
 }
 ```
 
-`authz` is `createAuthorizationClient` from `@pontive/pontkit-server/authorization` (credential
+`authz` is `createAuthorizationClient` from `@pontive/server/authorization` (credential
 holding `sys:authz:check`). Use `checkBatch`, `listAccessible` and `filterAccessible` the same way.
 
 ## Rules

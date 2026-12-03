@@ -11,7 +11,7 @@ Package: `pontive` on PyPI, Python 3.10+, typed. Extras pull in the framework:
 pip install "pontive[fastapi]"   # or [flask], [django], [mcp]
 ```
 
-It is pontkit-server in Python: the same options in `snake_case`, the same `PONTIVE_*` variables, the
+It is the TypeScript SDK `@pontive/server` in Python: the same options in `snake_case`, the same `PONTIVE_*` variables, the
 same error codes and the same session cookie. Every call that does I/O has a sync method and an async
 twin prefixed `a` (`verify` / `averify`, `check` / `acheck`); use the `a` form in `async def` code.
 
@@ -103,16 +103,17 @@ tool map, or `metadata_fetch=MetadataFetch(...)` reads it from Pontive.
 
 ## Without a Pontive account
 
-`npx pontive@latest init` needs a `package.json` and writes a Node helper a Python app does not use:
-
 ```sh
-npm init -y && npx pontive@latest init --framework node --skip-install
-rm package.json pontive.js   # src/pontive.js when there is a src/ folder
+npx pontive@latest init
 ```
 
-Remove only what the run created (keep a `package.json` or `pontive.js` that was already there).
-It leaves `.env.local` (the four variables) and `.pontive/` (the claim token; never print it). Or use
-the one API call in https://www.pontive.com/auth.md (`pontive-start` skill).
+In a directory with `pyproject.toml`, `requirements.txt`, `setup.py` or `Pipfile` (and no
+`package.json`), `init` installs nothing and writes no Node helper. It creates an unclaimed development
+instance, writes `.env.local` (the four variables) and `.pontive/` (the claim token; never print it),
+gitignores both, and prints the next steps: `pip install pontive` (or `uv add pontive` / `poetry add
+pontive` when it sees `uv.lock` / `poetry.lock`), then load `.env.local`. In a repo that also has a
+`package.json`, add `--framework python`. Or use the one API call in https://www.pontive.com/auth.md
+(`pontive-start` skill).
 
 ## Rules
 

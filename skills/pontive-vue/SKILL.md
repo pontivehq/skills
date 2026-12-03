@@ -1,12 +1,12 @@
 ---
 name: pontive-vue
-description: Add Pontive sign-in, sign-up, a signed-in-only page and the account menu to a Vue 3 single-page app (Vite, Vue Router) with @pontive/pontkit-vue and @pontive/oidc-client. Use when the user wants authentication or sign-in with Pontive in a Vue or Vite + Vue app.
+description: Add Pontive sign-in, sign-up, a signed-in-only page and the account menu to a Vue 3 single-page app (Vite, Vue Router) with @pontive/vue and @pontive/oidc-client. Use when the user wants authentication or sign-in with Pontive in a Vue or Vite + Vue app.
 ---
 
 # Pontive in a Vue 3 app
 
 Pontive's UI is a set of web components (`pont-*`). Vue mounts them directly, so
-`@pontive/pontkit-vue` has no wrapper components: it starts the CDN load and gives the element
+`@pontive/vue` has no wrapper components: it starts the CDN load and gives the element
 types. What the React binding does for you, a Vue app does itself: **set the provider's SDK**.
 
 Read before writing code (Markdown at each URL):
@@ -22,7 +22,7 @@ call in https://www.pontive.com/auth.md and `"app": { "type": "spa" }` (`pontive
 ## Setup
 
 ```sh
-npm install @pontive/pontkit-vue @pontive/oidc-client vue-router
+npm install @pontive/vue @pontive/oidc-client vue-router
 npm install --save-dev @pontive/pontkit-loader
 ```
 
@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
 
 ```ts title="src/main.ts"
 import { createApp } from "vue";
-import PontKit from "@pontive/pontkit-vue";
+import PontKit from "@pontive/vue";
 import App from "./App.vue";
 import { router } from "./router";
 
@@ -51,7 +51,7 @@ createApp(App).use(PontKit).use(router).mount("#app"); // PontKit loads the web 
 ```
 
 (With the in-browser template compiler instead of SFCs, set
-`app.config.compilerOptions.isCustomElement = isPontElement`, imported from `@pontive/pontkit-vue`.)
+`app.config.compilerOptions.isCustomElement = isPontElement`, imported from `@pontive/vue`.)
 
 ```vue title="src/App.vue"
 <script setup lang="ts">

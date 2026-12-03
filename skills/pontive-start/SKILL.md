@@ -34,6 +34,7 @@ npm init -y && npx pontive@latest init --framework node --skip-install
 rm package.json pontive.js   # src/pontive.js when the project has a src/ folder
 ```
 
+Remove only what the run created: keep a `package.json` or `pontive.js` that was already there.
 Ignore the Node steps it prints. **A Vue app** is not scaffolded by `init`: use section 2 with
 `"app": { "type": "spa" }`.
 

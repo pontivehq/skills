@@ -110,6 +110,7 @@ npm init -y && npx pontive@latest init --framework node --skip-install
 rm package.json pontive.js   # src/pontive.js when there is a src/ folder
 ```
 
+Remove only what the run created (keep a `package.json` or `pontive.js` that was already there).
 It leaves `.env.local` (the four variables) and `.pontive/` (the claim token; never print it). Or use
 the one API call in https://www.pontive.com/auth.md (`pontive-start` skill).
 

@@ -113,7 +113,7 @@ kept, err := authz.FilterAccessible(ctx, az, p, chunks, func(c Chunk) string { r
 
 `npx pontive@latest init` needs a `package.json` and writes a Node helper a Go app does not use:
 `npm init -y && npx pontive@latest init --framework node --skip-install`, then
-`rm package.json pontive.js`. Or the one API call in https://www.pontive.com/auth.md (`pontive-start`).
+`rm package.json pontive.js`, removing only what the run created. Or the one API call in https://www.pontive.com/auth.md (`pontive-start`).
 
 ## Rules
 

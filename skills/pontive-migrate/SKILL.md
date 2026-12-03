@@ -107,9 +107,12 @@ Sources*, or `PATCH /authn/migration-sources/{id}` with `sys:migration:manage`.
   604800 s, default 86400; both secrets sign during the overlap). Show it to the user to store;
   never write it to a file or log. The endpoint must never log the body.
 - **Window and rate.** `accept_until` defaults to 90 days after enabling, at most 365 days ahead
-  (`accept_until_too_far`). `PATCH` replaces `lazy_migration` whole, so resend `accept_until` and
-  everything else; an omitted `client_secret` is kept while the type stays. `max_requests_per_second`
-  1 to 200, default 20: keep it below the old system's limit.
+  (`accept_until_too_far`). `PATCH` replaces `lazy_migration` whole, so resend everything else, but
+  an omitted `accept_until` keeps the stored date, an extension included; the 90-day default applies
+  only when first enabled or re-added after `lazy_migration: null`. An omitted `client_secret` is
+  kept while the type stays, a string replaces it, `null` removes it (Cognito only; Auth0 answers
+  `422 migration_source_client_secret_required`). `max_requests_per_second` 1 to 200, default 20:
+  keep it below the old system's limit.
 - **Check and watch.** `POST /authn/migration-sources/{id}/validate` probes the verifier without a
   password. The source's `pending_users`, and `GET /users?password_status=pending_migration`, show
   who is left; a source with pending users cannot be deleted (`migration_source_in_use`).

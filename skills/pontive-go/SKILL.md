@@ -1,6 +1,6 @@
 ---
 name: pontive-go
-description: Add Pontive to a Go server with github.com/pontivehq/pontive-go - verify Pontive access tokens on a net/http, chi, echo or gin API or an MCP server (resourceserver), sign users in with a server-side session (serverauth), and check permissions or filter RAG results (authz). Use when the user wants authentication, sign-in, a protected API or an MCP server with Pontive in Go.
+description: Add Pontive to a Go server with github.com/pontivehq/pontive-go - verify Pontive access tokens on a net/http, chi, echo or gin API or an MCP server (resourceserver), sign users in with a server-side session (serverauth), check permissions or filter RAG results (authz), and call the management API (management). Use when the user wants authentication, sign-in, a protected API, an MCP server, or to manage users, organizations and roles from code with Pontive in Go.
 ---
 
 # Pontive in Go
@@ -18,6 +18,7 @@ go get github.com/pontivehq/pontive-go
 | `resourceserver` | APIs and MCP servers that accept Pontive access tokens |
 | `serverauth` | Web apps: sign-in routes, an encrypted session cookie, safe refresh |
 | `authz` | Permission checks and listings, `FilterAccessible` for RAG |
+| `management` | The management API client: one method per operation, `All…` iterators over lists |
 | `pontive` (root) | `SecretKey`, `TokenFunc`, `ClientCredentials`, the `Env*` names |
 
 Read before writing code (each is Markdown at that URL):
@@ -109,6 +110,28 @@ kept, err := authz.FilterAccessible(ctx, az, p, chunks, func(c Chunk) string { r
 
 `FilterAccessible` is a function, not a method (Go methods cannot be generic).
 
+## The management API
+
+Guide: https://www.pontive.com/docs/go/management-api.md
+
+```go
+client, err := management.New(management.Config{}) // PONTIVE_SECRET_KEY names the instance and region
+user, err := client.Users.Create(ctx, &management.CreateUserRequest{Email: "ada@example.com"})
+org, err := client.Organizations.Create(ctx, &management.CreateOrganizationRequest{Name: "Acme", Owners: []string{user.ID}})
+for m, err := range client.Organizations.AllMembers(ctx, org.ID, nil) {
+	if err != nil {
+		return err
+	}
+	fmt.Println(m.User.Email, m.Roles)
+}
+```
+
+Methods are the API's operation ids without the service's noun (`client.Users.ListSessions`,
+`client.Authn.PasswordPolicy.Update`); optional body fields are pointers (`management.Ptr`); query
+and header parameters are a `…Params` struct. A refusal is `*management.APIError` (`Code`,
+`RequestID`); match it with `errors.Is(err, management.ErrNotFound)` and the other sentinels.
+Retries and idempotency keys are built in.
+
 ## Without a Pontive account
 
 `npx pontive@latest init` in a directory with `go.mod` (and no `package.json`) installs nothing and
@@ -124,5 +147,6 @@ a `package.json`, add `--framework go`. Or the one API call in https://www.ponti
 - `resourceserver` and `authz` read no environment: set their `Config`.
 - Tenant data keys on `OrgID`, never `Sub`. A delegated principal (`IsDelegated`) is never acted on by
   `Sub` alone: check it with `authz`, which sends the token (`pontive-agents-and-delegation`).
-- There is no management API client in this release, and no auth proxy, keyless mode or
-  `providerProps`; do not invent them.
+- The management API client is the `management` package; do not hand-roll HTTP calls for routes it
+  covers. It does not cover the platform API (`api.pontive.com`). There is no auth proxy, keyless
+  mode or `providerProps`; do not invent them.

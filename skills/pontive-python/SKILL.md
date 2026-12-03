@@ -1,6 +1,6 @@
 ---
 name: pontive-python
-description: Add Pontive to a Python server with the `pontive` package - verify Pontive access tokens on a FastAPI, Flask or Django API or an MCP server (ResourceServer), sign users in with a server-side session (ServerAuth and its middleware), and check permissions (AuthorizationClient). Use when the user wants authentication, sign-in, a protected API or an MCP server with Pontive in Python, FastAPI, Flask, Django or Starlette.
+description: Add Pontive to a Python server with the `pontive` package - verify Pontive access tokens on a FastAPI, Flask or Django API or an MCP server (ResourceServer), sign users in with a server-side session (ServerAuth and its middleware), check permissions (AuthorizationClient), and call the management API (Pontive, AsyncPontive). Use when the user wants authentication, sign-in, a protected API, an MCP server, or to manage users, organizations and roles from code with Pontive in Python, FastAPI, Flask, Django or Starlette.
 ---
 
 # Pontive in Python
@@ -22,6 +22,7 @@ Read before writing code (each is Markdown at that URL):
 - Sign-in and sessions: https://www.pontive.com/docs/python/sign-in.md
 - MCP servers: https://www.pontive.com/docs/python/mcp-server.md
 - Permission checks and RAG: https://www.pontive.com/docs/python/authorization.md
+- The management API client: https://www.pontive.com/docs/python/management-api.md
 
 ## An API that accepts Pontive tokens
 
@@ -101,6 +102,27 @@ async def read_file(path: str) -> str:
 `scopes=[{"key": "files:read", "tools": [{"name": "read_file"}]}]` on the `ResourceServer` gives the
 tool map, or `metadata_fetch=MetadataFetch(...)` reads it from Pontive.
 
+## The management API
+
+`pontive.Pontive()` (or `AsyncPontive()`) reads `PONTIVE_SECRET_KEY`, which names the instance and
+its region. One method per API operation; bodies and results are dicts (TypedDicts in
+`pontive.management.types`); a list iterates across pages.
+
+```python
+import pontive
+
+client = pontive.Pontive()
+user = client.users.create({"email": "ada@example.com"})
+org = client.organizations.create({"name": "Acme", "owners": [user["id"]]})
+for member in client.organizations.list_members(org["id"]):
+    print(member["user"]["email"], member["roles"])
+```
+
+Method names are the API's operation ids in `snake_case` without the namespace's noun
+(`client.users.list_sessions`, `client.authn.password_policy.update`); query parameters are keyword
+arguments. Errors are `pontive.management.APIError` subclasses (`NotFoundError`, `ConflictError`, …)
+with `code` and `request_id`. Retries and idempotency keys are built in.
+
 ## Without a Pontive account
 
 ```sh
@@ -125,4 +147,6 @@ pontive` when it sees `uv.lock` / `poetry.lock`), then load `.env.local`. In a r
 - Tenant data keys on `principal.org_id`, never `sub`. A delegated principal (`is_delegated`: an agent
   for a user) is never acted on by `sub` alone: check it with `AuthorizationClient`, which sends the
   token (`pontive-agents-and-delegation`).
-- There is no management API client in this release; do not invent `pontive.Client` or similar.
+- The management API client is `pontive.Pontive` / `pontive.AsyncPontive`; never call the management API
+  with raw `httpx` when it covers the route, and never send a secret key from a browser. It does not
+  cover the platform API (`api.pontive.com`: workspaces, projects, instances).

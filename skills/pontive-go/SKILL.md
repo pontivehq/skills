@@ -10,8 +10,12 @@ dependency, go-jose. It is the TypeScript SDK `@pontive/server` in Go: the same 
 variables, the same error codes and the same session cookie.
 
 ```sh
-go get github.com/pontivehq/pontive-go
+go get github.com/pontivehq/pontive-go/resourceserver   # an API or MCP server
+go get github.com/pontivehq/pontive-go/serverauth       # sign-in and sessions
 ```
+
+Get the package you import, not the module root: that also records go-jose in `go.sum`. After a bare
+`go get github.com/pontivehq/pontive-go`, the build fails with a missing `go.sum` entry until `go mod tidy`.
 
 | Package | For |
 | --- | --- |
@@ -138,7 +142,7 @@ Retries and idempotency keys are built in.
 `npx pontive@latest init` in a directory with `go.mod` (and no `package.json`) installs nothing and
 writes no Node helper: it creates an unclaimed development instance, writes the `PONTIVE_*` variables
 to `.env.local` and the claim record to `.pontive/` (never print it), gitignores both, and prints the
-next steps (`go get github.com/pontivehq/pontive-go`, then load `.env.local`). In a repo that also has
+next steps (`go get github.com/pontivehq/pontive-go/serverauth`, then load `.env.local`). In a repo that also has
 a `package.json`, add `--framework go`. Or the one API call in https://www.pontive.com/auth.md
 (`pontive-start`).
 

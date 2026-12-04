@@ -30,7 +30,7 @@ handoff, so no secret passes through your transcript.
 nothing and writes no Node helper: it creates the unclaimed development instance (a confidential `web`
 app), writes the `PONTIVE_*` variables to `.env.local` and the claim record to `.pontive/`, gitignores
 both, and prints the next steps (`pip install pontive`, or `uv add pontive` / `poetry add pontive`
-when it sees `uv.lock` / `poetry.lock`; `go get github.com/pontivehq/pontive-go` for Go; then load
+when it sees `uv.lock` / `poetry.lock`; `go get github.com/pontivehq/pontive-go/serverauth` for Go; then load
 `.env.local`). In a repo that also has a `package.json`, force it with `--framework python` or
 `--framework go`. **A Vue app** is not scaffolded by `init`: use section 2 with
 `"app": { "type": "spa" }`.

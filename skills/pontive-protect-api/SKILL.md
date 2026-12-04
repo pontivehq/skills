@@ -81,7 +81,7 @@ async def files(principal: Principal = Depends(require_bearer(rs, scopes=["files
     return {"sub": principal.sub, "org": principal.org_id}
 ```
 
-Go, with `go get github.com/pontivehq/pontive-go`:
+Go, with `go get github.com/pontivehq/pontive-go/resourceserver`:
 
 ```go
 rs, err := resourceserver.New(resourceserver.Config{

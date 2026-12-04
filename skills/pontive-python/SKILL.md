@@ -148,5 +148,7 @@ pontive` when it sees `uv.lock` / `poetry.lock`), then load `.env.local`. In a r
   for a user) is never acted on by `sub` alone: check it with `AuthorizationClient`, which sends the
   token (`pontive-agents-and-delegation`).
 - The management API client is `pontive.Pontive` / `pontive.AsyncPontive`; never call the management API
-  with raw `httpx` when it covers the route, and never send a secret key from a browser. It does not
-  cover the platform API (`api.pontive.com`: workspaces, projects, instances).
+  with raw `httpx` when it covers the route, and never send a secret key from a browser. The platform
+  API (`api.pontive.com`: projects, instances, their secret keys, domains) is `pontive.Platform` /
+  `pontive.AsyncPlatform`, with a workspace secret key (`PONTIVE_WORKSPACE_KEY`) or a personal access
+  token (`PONTIVE_ACCESS_TOKEN`) (https://www.pontive.com/docs/sdk/platform-api.md).

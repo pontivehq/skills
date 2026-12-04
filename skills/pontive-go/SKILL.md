@@ -19,6 +19,7 @@ go get github.com/pontivehq/pontive-go
 | `serverauth` | Web apps: sign-in routes, an encrypted session cookie, safe refresh |
 | `authz` | Permission checks and listings, `FilterAccessible` for RAG |
 | `management` | The management API client: one method per operation, `All…` iterators over lists |
+| `platform` | The platform API client (`api.pontive.com`): a workspace key or personal access token |
 | `pontive` (root) | `SecretKey`, `TokenFunc`, `ClientCredentials`, the `Env*` names |
 
 Read before writing code (each is Markdown at that URL):
@@ -148,5 +149,9 @@ a `package.json`, add `--framework go`. Or the one API call in https://www.ponti
 - Tenant data keys on `OrgID`, never `Sub`. A delegated principal (`IsDelegated`) is never acted on by
   `Sub` alone: check it with `authz`, which sends the token (`pontive-agents-and-delegation`).
 - The management API client is the `management` package; do not hand-roll HTTP calls for routes it
-  covers. It does not cover the platform API (`api.pontive.com`). There is no auth proxy, keyless
-  mode or `providerProps`; do not invent them.
+  covers. The platform API (`api.pontive.com`: projects, instances, their secret keys, domains) is
+  the `platform` package, with a workspace secret key (`PONTIVE_WORKSPACE_KEY`, `pontive_wsk_…`) or a
+  personal access token (`PONTIVE_ACCESS_TOKEN`, `pontive_pat_…`); creating or deleting workspaces,
+  ownership, keys and tokens are the dashboard's, not the API's
+  (https://www.pontive.com/docs/sdk/platform-api.md). There is no auth proxy, keyless mode or
+  `providerProps`; do not invent them.

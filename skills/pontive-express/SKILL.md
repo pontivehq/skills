@@ -79,7 +79,7 @@ CLI's generated `pontive.ts` does.
 - A **web** (confidential) app with a client secret. Redirect URI `https://<origin>/api/auth/callback`
   (`redirectUri` overrides it; it must match verbatim), post-logout redirect URI
   `https://<origin>/login`.
-- On a development instance a loopback redirect URI registered without a port, such as
+- On a sandbox instance a loopback redirect URI registered without a port, such as
   `http://localhost/api/auth/callback`, matches any port.
 
 ## Rules

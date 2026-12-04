@@ -15,7 +15,7 @@ App fields: https://www.pontive.com/docs/api-reference/management/apps.md (`buil
 
 ## Option 1: turn on the builder (the builder's own host)
 
-On a development instance's first-party app, set `builder_previews` to the builders in use, in the
+On a sandbox instance's first-party app, set `builder_previews` to the builders in use, in the
 app's **Builder previews** card in the dashboard or with `PATCH /v1/apps/{app_id}`:
 
 ```json

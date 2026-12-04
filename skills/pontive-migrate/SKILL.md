@@ -42,10 +42,10 @@ its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/packag
 ## With the CLI (preferred)
 
 `pontive` 1.21+ on npm. Credentials come from the environment, never flags:
-`PONTIVE_SECRET_KEY` (the **development** instance's `pontive_sk_test_…` first) plus the provider's own.
+`PONTIVE_SECRET_KEY` (a **sandbox** instance's `pontive_sk_sandbox_…` first) plus the provider's own.
 
 ```sh
-export PONTIVE_SECRET_KEY=pontive_sk_test_us_...
+export PONTIVE_SECRET_KEY=pontive_sk_sandbox_us_...
 npx pontive@latest migrate source create --name "Auth0 production" --type auth0   # -> msrc_...
 npx pontive@latest migrate export auth0 --hashes hashes.ndjson                    # -> pontive-users.ndjson (mode 0600)
 npx pontive@latest migrate import pontive-users.ndjson --source msrc_...          # DRY RUN: read the report
@@ -162,7 +162,7 @@ hold). Base `https://api.<region>.pontive.com/v1`.
 
 ## Rules
 
-- Import into a development instance first and sign in as a migrated user before touching production.
+- Import into a sandbox instance first and sign in as a migrated user before touching production.
 - A run's options are fixed when it is created, which the first dry run does: changing a flag
   before anything is applied makes the CLI start a new run; after a batch is applied it is refused.
 - Every imported user fires `user.created` unless the run turns events off (`--no-events`):

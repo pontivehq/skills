@@ -24,7 +24,7 @@ Merge it into an existing template. Preview with `POST /v1/apps/{app_id}/claims-
 
 Supabase dashboard: Authentication → Sign In / Providers → Third-Party Auth → Add provider →
 **Custom OIDC**, Issuer URL exactly the token's `iss` (`https://<auth-domain>`). One integration per
-Pontive instance (development instance on a development Supabase project).
+Pontive instance (a sandbox instance on a development Supabase project).
 
 ## 3. Send the Pontive token from supabase-js
 

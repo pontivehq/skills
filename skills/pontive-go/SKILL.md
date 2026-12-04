@@ -85,7 +85,7 @@ log.Fatal(http.ListenAndServe(":3000", auth.Middleware(mux)))  // serves /api/au
   `/api/auth/logout`, `/api/auth/switch-organization`. Links: `auth.LoginPath(returnTo)`,
   `auth.LogoutPath()`, `auth.SwitchOrganizationPath(orgID, returnTo)`.
 - Register `https://<origin>/api/auth/callback` (and `http://localhost/api/auth/callback`, any port
-  on a development instance) as a redirect URI and `https://<origin>/login` as a post-logout redirect
+  on a sandbox instance) as a redirect URI and `https://<origin>/login` as a post-logout redirect
   URI; give the app a `/login` page for `?error=`.
 - `Session`: `User`, `AccessToken`, `ExpiresAt` (`time.Time`), `Organization` (`ID`, `Roles`,
   `Permissions` or nil), `Claims`.

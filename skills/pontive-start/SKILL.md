@@ -115,7 +115,7 @@ and see section 7. `201` answers:
   "project_id": "proj_01jf…",
   "name": "Acme Notes",
   "region": "us",
-  "environment": "non_production",
+  "environment": "sandbox",
   "tenancy_mode": "b2c",
   "issuer": "https://acme-notes-k3x9q2pa-dev.auth.us.pontive.dev",
   "app_id": "app_01jf…",
@@ -220,7 +220,7 @@ Details: https://www.pontive.com/docs/unclaimed-instances.md
 - **3 per IP per day** (an IPv6 /64 counts as one address), plus a daily ceiling per network. Beyond
   that, `429 unclaimed_instance_limit` with `Retry-After`.
 - **Loopback redirects only**: `localhost`, `127.0.0.1` or `[::1]`, `http` or `https`; anything else
-  is `422 redirect_uri_not_loopback`. On a development instance a loopback redirect URI or origin
+  is `422 redirect_uri_not_loopback`. On a sandbox instance a loopback redirect URI or origin
   registered without a port matches any port, so the dev server may change ports.
 - **Free's features and caps**: for example 10,000 monthly active users, 2 apps, 5 organizations.
 - **While unclaimed**: no custom domains, no webhooks, no generic OIDC or SAML connections, Pontive's

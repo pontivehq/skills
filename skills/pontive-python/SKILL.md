@@ -77,7 +77,7 @@ app.add_middleware(PontiveMiddleware, auth=auth)
   session before every other request. Links: `auth.login_path("/dashboard")`, `auth.logout_path()`,
   `auth.switch_organization_path(org_id, "/team")`.
 - Register `https://<origin>/api/auth/callback` (and `http://localhost/api/auth/callback`, which
-  matches any port on a development instance) as a redirect URI, and `https://<origin>/login` as a
+  matches any port on a sandbox instance) as a redirect URI, and `https://<origin>/login` as a
   post-logout redirect URI. Failed sign-ins land on `/login?error=...`: give the app a `/login` page.
 - `Session`: `user` (`id`, `email`, `name`, ...), `access_token`, `expires_at` (epoch **seconds**),
   `organization` (`id`, `roles`, `permissions` or `None`), `claims`.

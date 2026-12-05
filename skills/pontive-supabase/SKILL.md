@@ -70,7 +70,7 @@ create policy "Only this app's Pontive tokens" on public.projects as restrictive
 - **Tenant rows key on `org_id`, never `sub`.** A `sub` policy splits an organization's data per
   member and lets a user's rows follow them into every organization. `sub` is right only for
   per-person data (a `b2c` app's notes).
-- **Never `auth.uid()`**: it casts `sub` to `uuid`, and `usr_…` is not one. Compare
+- **Never `auth.uid()`**: it casts `sub` to `uuid`, and `user_…` is not one. Compare
   `auth.jwt()->>'sub'` with a `text` column (Storage's `owner_id` too).
 - Wrap `auth.jwt()` in `(select …)`. Test `permissions` with `?`, and prefer permissions to role names.
 - Keep `as restrictive` on the issuer policy, or it would grant instead of narrow.

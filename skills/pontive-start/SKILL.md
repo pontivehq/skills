@@ -111,7 +111,7 @@ and see section 7. `201` answers:
 ```json
 {
   "object": "unclaimed_instance",
-  "instance_id": "inst_01jf…",
+  "instance_id": "ins_01jf…",
   "project_id": "proj_01jf…",
   "name": "Acme Notes",
   "region": "us",
@@ -245,7 +245,7 @@ curl -sS -X POST "https://api.pontive.com/v1/unclaimed-instances/$INSTANCE_ID/cl
 ```
 
 ```json
-{ "object": "claim_link", "url": "https://app.pontive.com/claim/inst_01jf…#code=…", "expires_at": "2026-12-02T11:00:00Z" }
+{ "object": "claim_link", "url": "https://app.pontive.com/claim/ins_01jf…#code=…", "expires_at": "2026-12-02T11:00:00Z" }
 ```
 
 Give the user the `url`. It lasts **one hour** and works **once**; mint another whenever needed.

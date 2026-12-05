@@ -24,7 +24,7 @@ A token is issued for an API only when the request names it with `resource` (RFC
 it, `aud` is the client itself and the API must refuse it.
 
 ```sh
-curl -s -u "svc_...:$PONTIVE_CLIENT_SECRET" \
+curl -s -u "sa_...:$PONTIVE_CLIENT_SECRET" \
   -d grant_type=client_credentials -d resource=https://api.acme.com -d scope="files:read" \
   "https://<auth-domain>/oauth2/token"
 ```
@@ -99,7 +99,7 @@ language: a JWT library against the instance's JWKS, making every check in the t
 
 ## The caller
 
-`Principal`: `sub` (`usr_…`, `svc_…` or `agt_…`), `kind`, `clientId`, `orgId`, `roles`,
+`Principal`: `sub` (`user_…`, `sa_…` or `agt_…`), `kind`, `clientId`, `orgId`, `roles`,
 `permissions`, `scopes`, `isDelegated`, `actor` (`snake_case` in Python, `Sub`, `OrgID`, … in Go). Token claims: `org_id`, `roles`, `permissions`,
 `scope`, `instance`, `client_id`, and `act` on delegated tokens.
 

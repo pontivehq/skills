@@ -25,7 +25,7 @@ https://www.pontive.com/docs/api-reference/authz/authzen.md
 ## The token
 
 ```json
-{ "sub": "usr_...", "org_id": "org_...", "roles": ["admin"], "permissions": ["invoice:approve", "invoice:read"] }
+{ "sub": "user_...", "org_id": "org_...", "roles": ["admin"], "permissions": ["invoice:approve", "invoice:read"] }
 ```
 
 - `roles` is an **array of effective roles**. There is no single `role` claim: check for the role or,
@@ -80,7 +80,7 @@ import { createAuthorizationClient } from "@pontive/server/authorization";
 const authz = createAuthorizationClient({
   managementUrl: "https://api.us.pontive.com",  // authz.us.pontive.com is derived from it
   issuer: process.env.PONTIVE_ISSUER!,
-  credential: { clientId: "svc_...", clientSecret: process.env.PONTIVE_CLIENT_SECRET! }, // holds sys:authz:check
+  credential: { clientId: "sa_...", clientSecret: process.env.PONTIVE_CLIENT_SECRET! }, // holds sys:authz:check
 });
 await authz.check(principal, "invoice:approve", { type: "org", id: "org_..." });
 ```

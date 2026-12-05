@@ -107,7 +107,7 @@ mux.Handle("/mcp", rs.RequireBearer()(rs.RequireToolScopes()(bearer(handler))))
 
 ```go
 az, err := authz.New(authz.Config{ManagementURL: "https://api.us.pontive.com", Issuer: issuer,
-	Credential: pontive.ClientCredentials{ClientID: "svc_...", ClientSecret: os.Getenv("PONTIVE_SVC_SECRET")}})
+	Credential: pontive.ClientCredentials{ClientID: "sa_...", ClientSecret: os.Getenv("PONTIVE_SVC_SECRET")}})
 ok, err := az.Check(ctx, p, "doc:write", authz.Resource{Type: "doc", ID: docID})
 kept, err := authz.FilterAccessible(ctx, az, p, chunks, func(c Chunk) string { return c.DocID },
 	authz.FilterOptions{ResourceType: "doc", Permission: "doc:read"}) // Threshold: authz.AlwaysList / AlwaysCheck

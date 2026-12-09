@@ -76,9 +76,9 @@ copilot plugin install pontive@pontive
 | `pontive-python` | Protect a FastAPI, Flask or Django API or an MCP server, sign users in with a server-side session, check permissions, with the `pontive` package |
 | `pontive-go` | Protect a Go API (net/http, chi, echo, gin) or MCP server, sign users in with a server-side session, check permissions, with `pontive-go` |
 | `pontive-protect-api` | Accept only Pontive access tokens issued for your API, in TypeScript, Python or Go |
-| `pontive-protect-mcp-server` | Make Pontive the authorization server of your MCP server, with per-tool scopes |
+| `pontive-protect-mcp-server` | Make Pontive the authorization server of your MCP server, with per-tool scopes and a person's approval before destructive tools |
 | `pontive-organizations-and-roles` | Organizations, roles, permissions, `org_id`, the claims template and fine-grained checks |
-| `pontive-agents-and-delegation` | Agents with their own identity, installations, delegation and token exchange |
+| `pontive-agents-and-delegation` | Agents with their own identity, installations, delegation and token exchange, and a person's approval before an agent acts (CIBA included) |
 | `pontive-supabase` | Supabase trusts Pontive tokens; row-level security on `org_id` |
 | `pontive-builder-previews` | Sign-in in Lovable, v0, Vercel, Replit, Bolt and CodeSandbox previews |
 | `pontive-migrate` | Move users, hashes, TOTP and organizations from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth |

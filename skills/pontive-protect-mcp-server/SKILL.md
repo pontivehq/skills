@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-mcp-server
-description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), and enforce per-tool scopes, with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or with Envoy or agentgateway. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive.
+description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, and require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or with Envoy or agentgateway. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, or wants a human in the loop before a tool such as delete, pay or send runs.
 ---
 
 # Protect an MCP server with Pontive
@@ -104,16 +104,161 @@ http.ListenAndServe(":8080", rs.WellKnown(mux))
 - A valid token missing a scope, or a `tools/call` for a tool none of its scopes lists: `403`
   `insufficient_scope` naming the scopes, and the client steps up.
 - A tool no scope lists is refused by default (`unlistedTools: "deny"`) until the next tool import.
+- A tool that needs a person's approval: a tool error naming the approval page (below).
+
+## Require a person's approval for a tool
+
+Pontive can make a person approve a tool call before it runs, when the caller is an **agent** or a
+**third-party client** (Claude, ChatGPT, Cursor). Users and first-party apps never wait, so test
+with such a caller's token: a user's own token is never gated. No docs page covers approvals yet;
+the SDK READMEs are the reference: https://www.npmjs.com/package/@pontive/server (*Agent
+approvals*), https://github.com/pontivehq/pontive-python#agent-approvals,
+https://github.com/pontivehq/pontive-go#approvals. Do not invent options beyond them.
+
+### 1. An approval rule on the tool's scope
+
+A rule gates a **scope**, and through it every tool the scope lists: give a destructive tool its
+own scope (`files:delete` listing `delete_file`) rather than gating one that also lists read tools.
+
+- Dashboard: *APIs → Scopes → Import MCP tools* offers **Require approval for destructive tools**
+  (a rule on each scope covering a tool marked destructive, approved by the user acted for), or a
+  scope's page, *Approval → Require approval*.
+- Pontive MCP server: `create_approval_rule`. Management API: `POST /v1/approval-rules`
+  (`new Pontive().approvals.createRule(body)` in `@pontive/server`; `approvals.create_rule` in
+  Python, `Approvals.CreateRule` in Go), with `sys:approval:manage`:
+
+```json
+{
+  "action": { "type": "scope", "api_id": "api_…", "scope": "files:delete" },
+  "approver": { "type": "user" },
+  "description": "Deleting a file needs your OK"
+}
+```
+
+- `approver`: `{ "type": "user" }` is the user the caller acts for; `{ "type": "permission",
+  "permission": "files_admin", "on": "organization", "exclude_user": true }` is anyone holding that
+  permission in the caller's organization, never the user acted for. An agent acting as itself has
+  no user: a rule whose `applies_to` holds `agent` needs a permission approver.
+- `pending_seconds` (default 600, 60 to 259,200) is how long a request waits; `max_window_seconds`
+  (default 0, one call only; at most 86,400) lets the approver allow repeat calls for a while.
+- Organizations add their own rules (`create_organization_approval_rule`), and an agent's
+  installation its own; a level only adds requirements, never removes one. One rule per action per
+  level: a second is `409 approval_rule_conflict`, so update the first.
+
+Pontive then lists the gated scope in the caller's token as `approval_scopes`
+(`principal.approvalScopes`). A new rule reaches a caller from its next token: within 15 minutes
+for an agent, the token's lifetime for a third-party client.
+
+### 2. Give the resource server a credential
+
+For a gated call the SDK asks Pontive (one check by token, on `{ type: "sys_api", id: apiId }`),
+which needs a credential holding `sys:authz:check`: the instance's secret key, from a server-side
+environment variable only. **Without it a gated call is refused `approval_unavailable`, never
+run.** Calls to tools no rule gates make no network call.
+
+```ts
+export const rs = createResourceServer({
+  issuer: process.env.PONTIVE_ISSUER!,
+  resource: "https://mcp.acme.com/mcp",
+  scopes: [
+    { key: "files:read", tools: [{ name: "list_files" }] },
+    { key: "files:delete", tools: [{ name: "delete_file", destructive: true }] },
+  ],
+  approvals: {
+    credential: process.env.PONTIVE_SECRET_KEY!, // pontive_sk_…, names its region
+    apiId: "api_…",                              // the API in Pontive; default metadata.fetch.apiId
+    summary: {                                   // what the approver reads; default "Call {tool title}"
+      delete_file: ({ arguments: a }) => `Delete ${String(a.path)}`,
+    },
+  },
+});
+```
+
+The scopes must list their tools (as above, the API's scopes from `GET /v1/apis/{api_id}`, or
+`metadata.fetch`), and the server must hold calls with `requireToolScopes` and `withToolScopes`
+(*Guard it*, above). The call's arguments are digested (SHA-256 of their canonical JSON),
+so a one-call approval covers exactly the call the approver saw.
+
+### 3. What the MCP client sees
+
+| Case | Answer |
+| --- | --- |
+| Approved, or no rule matched | The tool runs |
+| Approval required | A tool error (`isError: true`) naming the approval URL; the same call goes through once approved |
+| Approval required, the gate in the handler, the client declared URL-mode elicitation | `elicitation/create` with `mode: "url"` and the approval page, then one retry; the tool runs if approved |
+| Denied, or expired | A tool error saying so; calling again asks again |
+| No credential | A tool error, `approval_unavailable` |
+
+`requireToolScopes(rs)` gates at the HTTP layer by default and answers with the tool error. To
+send the approval page by **URL-mode elicitation**, leave the gate to the handler:
+`requireToolScopes(rs, { approvals: "handler" })`, only with `withToolScopes` mounted (otherwise no
+rule is enforced). The client's capabilities arrive in `initialize`, so elicitation needs a server
+that keeps its session (`sessionIdGenerator: () => crypto.randomUUID()`, one `McpServer` per
+session); a stateless server, a new `McpServer` per request as in *Guard it*, answers with the
+tool error. Clients that never declared URL-mode elicitation always get the tool error.
+
+Python: `secret_key=` (default `PONTIVE_SECRET_KEY`), `api_id=` and `tool_summaries=` on
+`ResourceServer`, and `require_tool` in each handler, which asks for the approval and, when the
+client declared URL-mode elicitation, sends it the page. Gate a tool in **one place only** in
+Python: an action check spends a one-call approval, so with gated tools do not also run
+`rs.authorize_tool_calls` on the body.
+
+```python
+from mcp.server.mcpserver import Context   # mcp 1.x: from mcp.server.fastmcp import Context
+from pontive.mcp import require_tool
+
+rs = ResourceServer(issuer=os.environ["PONTIVE_ISSUER"], resource="https://mcp.acme.com/mcp",
+                    scopes=[{"key": "files:delete", "tools": [{"name": "delete_file"}]}],
+                    secret_key=os.environ["PONTIVE_SECRET_KEY"], api_id="api_…",
+                    tool_summaries={"delete_file": lambda args: f"Delete {args['path']}"})
+
+@server.tool()
+async def delete_file(path: str, ctx: Context) -> str:
+    principal = await require_tool(rs, ctx, "delete_file", {"path": path})  # scopes, then approval
+    ...
+```
+
+Go: `Approvals` on the config; `rs.RequireToolScopes()` gates and answers a tool error naming the
+URL (no elicitation in Go):
+
+```go
+rs, err := resourceserver.New(resourceserver.Config{
+	Issuers: []string{os.Getenv("PONTIVE_ISSUER")}, Resource: "https://mcp.acme.com/mcp", Scopes: scopes,
+	Approvals: &resourceserver.Approvals{
+		Credential: pontive.SecretKey(os.Getenv("PONTIVE_SECRET_KEY")),
+		APIID:      "api_…",
+		ToolSummaries: map[string]resourceserver.ToolSummary{
+			"delete_file": func(ctx context.Context, c resourceserver.ToolCall) string { return "Delete a file" },
+		},
+	},
+})
+```
+
+### 4. The approver
+
+The approval URL is Pontive's hosted page, `https://<auth-domain>/approve?approval_request=apr_…`.
+The approver signs in there (again, if their sign-in is older than 15 minutes) and approves once or
+for a window, or denies. A signed-out approver signs in through the instance's **default app**:
+the first first-party app created takes the mark, and *Make default* in an app's menu on the
+dashboard's Apps page, or `make_default_app` (`POST /v1/apps/{app_id}/make-default`), moves it.
+With no default app, a signed-out approver is told the instance has none. Pontive also emails the
+approvers, sends `approval_request.*` webhooks, and `list_approval_requests` shows every request
+and its outcome.
 
 ## Rules
 
 - Refuse tool calls at the HTTP layer (`requireToolScopes` or `rs.authorizeToolCalls`; Go
   `rs.RequireToolScopes()`; Python `rs.authorize_tool_calls`) **and** in the handlers
   (`withToolScopes`; Python `rs.aauthorize_tool`): a tool handler can only answer inside a `200`.
+  In TypeScript a call the HTTP layer let through is not asked about again in the handler; in
+  Python, with approval-gated tools, gate in the handlers only (`require_tool`).
 - **Scopes are consent, not permission.** Check `roles`/`permissions`, or the authorization client.
 - Most MCP callers are delegated: `isDelegated` true means `sub` is the user and `actor.sub` the
   agent. Check with `createAuthorizationClient(...).check(principal, …)`, never by `sub` alone.
   Filtering retrieved documents: https://www.pontive.com/docs/sdk/permission-aware-rag.md
+- **Only a person approves.** No API approves or denies a request; a person decides on the hosted
+  page or in the app's inbox element. Never route around a gate (an unlisted tool, a second
+  ungated scope listing the same tool, a check skipped on error): the gate fails closed by design.
 - `@pontive/server/resource-server/mcp` is the only entry that needs
   `@modelcontextprotocol/sdk`.
 - This skill protects *your* MCP server. Pontive's own MCP server, which configures an instance, is

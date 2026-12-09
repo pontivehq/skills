@@ -1,6 +1,6 @@
 ---
 name: pontive-agents-and-delegation
-description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), and handle delegated tokens safely in APIs and MCP servers. Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, or asks about agent identity, delegation, on-behalf-of or the act claim.
+description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, and require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA). Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, or wants a human to approve an agent's action such as a payment or a delete.
 ---
 
 # Agents and delegation in Pontive
@@ -15,8 +15,9 @@ https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
 https://www.pontive.com/docs/sdk/permission-aware-rag.md
 
-There is no agents guide page yet: build from the API reference and the steps below, and do not
-invent SDK helpers for the agent side (there are none; it is plain OAuth).
+There is no agents guide page yet: build from the API reference and the steps below. The agent
+side is plain OAuth, plus one SDK helper for asking a person first (CIBA, section 5); do not invent
+others.
 
 ## 1. Define and install the agent
 
@@ -83,9 +84,112 @@ if (caller.isDelegated) {
 `authz` is `createAuthorizationClient` from `@pontive/server/authorization` (credential
 holding `sys:authz:check`). Use `checkBatch`, `listAccessible` and `filterAccessible` the same way.
 
+## 5. Approvals: a person in the loop
+
+A customer can require a person's approval before an **agent** (delegated or acting as itself) or
+a **third-party client** does an action: a permission (`invoice_pay` on an invoice), or an API
+scope and through it an MCP tool (`pontive-protect-mcp-server` for tools). Users and first-party
+apps never wait. The check then answers **approval required** with a link; the approver signs in
+on Pontive's page and approves once or for a window, and the caller's retry is allowed. No docs
+page covers approvals yet; the SDK READMEs do: https://www.npmjs.com/package/@pontive/server
+(*Agent approvals*), https://github.com/pontivehq/pontive-python#agent-approvals,
+https://github.com/pontivehq/pontive-go#approvals.
+
+**The rule.** `create_approval_rule` (Pontive MCP server), `POST /v1/approval-rules`, or the
+permission's page in the dashboard (*Approval → Require approval*):
+
+```json
+{
+  "action": { "type": "permission", "resource_type": "invoice", "permission": "invoice_pay" },
+  "approver": { "type": "permission", "permission": "invoice_approve", "on": "resource", "exclude_user": true },
+  "max_window_seconds": 900
+}
+```
+
+`approver` `{ "type": "user" }` is the user acted for (it cannot serve an agent acting as itself);
+a permission approver is anyone holding it on the resource or organization. Organizations
+(`create_organization_approval_rule`) and agent installations (`create_…_installation_approval_rule`
+under the installation's root, organization or resource) add rules; a level never removes one,
+and when several match, each needs its approval. `sys:` permissions cannot be gated.
+
+**Your API: gate a permission.** For a gated caller, a gated root or organization permission
+leaves the token's `permissions` claim for `approval_permissions`, so code reading `permissions`
+itself fails closed. The SDK's permission helpers make the **action check** for it, and only an
+action check creates or spends a request: plain checks, batches and listings never do (listing rows
+carry `approval_required: true`). Make it right before acting; a spent approval stays spent.
+
+```ts
+import { requirePermission } from "@pontive/server/resource-server/express";
+import { approvalDigest, ApprovalRequiredError } from "@pontive/server/authorization";
+
+const rs = createResourceServer({ issuer, resource: "https://api.acme.com",
+  approvals: { credential: process.env.PONTIVE_SECRET_KEY! } }); // without it: approval_unavailable
+
+// A root or organization permission, from the token: no network call unless it needs approval
+app.post("/payouts", express.json(), requirePermission(rs, "payouts_send", {
+  summary: (req) => `Send a payout of ${req.body.amount}`, details: (req) => req.body,
+}), sendPayout);
+
+// A permission on a resource: the action check
+try {
+  const ok = await authz.check(caller, "invoice_pay", { type: "invoice", id }, {
+    approval: { summary: `Pay invoice ${id}`, detailsDigest: await approvalDigest(body) },
+  });
+  if (!ok) return new Response("forbidden", { status: 403 });
+} catch (err) {
+  // 403 { error: { code: "approval_required", approval_request_id, approval_url, retry_after } }
+  if (err instanceof ApprovalRequiredError) return err.toResponse();
+  throw err;
+}
+```
+
+Python: `require_bearer(rs, permissions=[...])`, and `authz.check(..., approval=ApprovalContext(summary=...,
+details_digest=details_digest(body)))` raising `ApprovalRequiredError` (`err.body()`, `err.headers()`).
+Go: `BearerOptions.Permissions`, and `az.Check(..., authz.CheckOptions{Approval: &approval.Context{...}})`
+returning an `*authz.ApprovalRequiredError` (`ar.WriteResponse(w)`). A check by a bare user subject
+is never gated: check third-party clients' calls by token, as the action check does.
+
+**The agent: on `approval_required`.** Show the user `approval_url` (it is also emailed to the
+approvers), wait `retry_after` seconds, and retry **the same call with the same arguments**: Pontive
+finds the request by caller, user, organization, action, resource and the arguments' digest, and a
+retry while pending makes no second request. `approval_denied`: stop unless the user asks again.
+`approval_expired`: a retry asks again. `approval_queue_full` and `approval_rate_limited`: no
+request was made; wait. An agent never approves: only a signed-in user decides, never a token
+acting for one.
+
+**Asking first (CIBA, poll mode).** An agent acting for a user, with a live delegation grant from
+them, can ask before acting and get a token once approved. No rule needs to match.
+
+```ts
+import { requestApproval } from "@pontive/server";
+
+const { access_token } = await requestApproval({
+  issuer, clientId: "agt_…", clientSecret, loginHint: "user_…", // or loginHintToken: <the user's token>
+  organizationId: "org_…",
+  action: { type: "permission", resourceType: "invoice", permission: "invoice_pay" },
+  resource: { type: "invoice", id: "res_inv42" },
+  summary: "Pay invoice INV-0042, $2,500.00 to Globex", details: invoice,
+  tokenResource: "https://api.acme.com",
+});
+```
+
+It posts `/oauth2/bc-authorize`, then polls the token endpoint (`authorization_pending`,
+`slow_down`); a denial or expiry throws `ApprovalDeniedError`. Python: `CibaClient(...).request_approval(...)`;
+Go: `approval.NewCIBA(...)` then `RequestApproval`. The token is delegated (at most 15 minutes, no
+refresh token, `authorization_details` naming the request); the approval is spent when the API's
+action check sees it, not by holding the token, so call the API within five minutes. A backend can
+listen for `approval_request.approved` (webhooks) instead of polling.
+
+**Approvers who are signed out** sign in on the hosted page through the instance's **default app**
+(the first first-party app created; *Make default* on the dashboard's Apps page or
+`make_default_app` moves it). With none, a signed-out approver is told the instance has none.
+
 ## Rules
 
 - Never hand a user's refresh token or a client secret to a model or log it.
 - Scopes are consent; the roles of both the user and the agent's installation decide.
 - A suspended installation or a revoked grant stops the agent at its next check.
+- An approval is a person's decision: never approve for the user, and never work around an
+  `approval_required` answer (another token, another route, the check skipped). Losing the
+  authority behind a request (revoked grant, suspended installation) cancels it.
 - Organizations can block or allow third-party clients and agents (`client-policy` routes).

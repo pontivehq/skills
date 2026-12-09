@@ -117,6 +117,6 @@ language: a JWT library against the instance's JWKS, making every check in the t
 - A permission an agent or third-party client may use only with a person's approval is in the
   token's `approval_permissions`, not `permissions`: the SDKs' permission checks answer `403`
   `approval_required` with an `approval_url` until someone approves, given a secret key to ask
-  Pontive with (`pontive-agents-and-delegation`, *Approvals*).
+  Pontive with: https://www.pontive.com/docs/guides/agent-approvals.md (*Your API: permission gates*), and `pontive-agents-and-delegation`.
 - Read `jwks_uri` from discovery rather than hard-coding `/oauth2/jwks.json`.
 - Calling an API from a React SPA with a token for it is not documented yet; do not invent it.

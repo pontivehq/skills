@@ -110,9 +110,10 @@ http.ListenAndServe(":8080", rs.WellKnown(mux))
 
 Pontive can make a person approve a tool call before it runs, when the caller is an **agent** or a
 **third-party client** (Claude, ChatGPT, Cursor). Users and first-party apps never wait, so test
-with such a caller's token: a user's own token is never gated. No docs page covers approvals yet;
-the SDK READMEs are the reference: https://www.npmjs.com/package/@pontive/server (*Agent
-approvals*), https://github.com/pontivehq/pontive-python#agent-approvals,
+with such a caller's token: a user's own token is never gated. Read first:
+https://www.pontive.com/docs/guides/agent-approvals.md (*Your MCP server: tool gates*). Each SDK's options in full:
+https://www.npmjs.com/package/@pontive/server (*Agent approvals*),
+https://github.com/pontivehq/pontive-python#agent-approvals,
 https://github.com/pontivehq/pontive-go#approvals. Do not invent options beyond them.
 
 ### 1. An approval rule on the tool's scope

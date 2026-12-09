@@ -13,7 +13,8 @@ agent, and every check answers for what **both** may do.
 Read: https://www.pontive.com/docs/api-reference/management/agents.md,
 https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
-https://www.pontive.com/docs/sdk/permission-aware-rag.md
+https://www.pontive.com/docs/sdk/permission-aware-rag.md,
+https://www.pontive.com/docs/guides/agent-approvals.md
 
 There is no agents guide page yet: build from the API reference and the steps below. The agent
 side is plain OAuth, plus one SDK helper for asking a person first (CIBA, section 5); do not invent
@@ -90,9 +91,12 @@ A customer can require a person's approval before an **agent** (delegated or act
 a **third-party client** does an action: a permission (`invoice_pay` on an invoice), or an API
 scope and through it an MCP tool (`pontive-protect-mcp-server` for tools). Users and first-party
 apps never wait. The check then answers **approval required** with a link; the approver signs in
-on Pontive's page and approves once or for a window, and the caller's retry is allowed. No docs
-page covers approvals yet; the SDK READMEs do: https://www.npmjs.com/package/@pontive/server
-(*Agent approvals*), https://github.com/pontivehq/pontive-python#agent-approvals,
+on Pontive's page and approves once or for a window, and the caller's retry is allowed.
+
+Read first: https://www.pontive.com/docs/guides/agent-approvals.md (rules, permission gates, tool
+gates, CIBA, the default app). Each SDK's API in full:
+https://www.npmjs.com/package/@pontive/server (*Agent approvals*),
+https://github.com/pontivehq/pontive-python#agent-approvals,
 https://github.com/pontivehq/pontive-go#approvals.
 
 **The rule.** `create_approval_rule` (Pontive MCP server), `POST /v1/approval-rules`, or the

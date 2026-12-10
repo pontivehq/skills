@@ -108,8 +108,9 @@ http.ListenAndServe(":8080", rs.WellKnown(mux))
 
 ## Require a person's approval for a tool
 
-Pontive can make a person approve a tool call before it runs, when the caller is an **agent** or a
-**third-party client** (Claude, ChatGPT, Cursor). Users and first-party apps never wait, so test
+Pontive can make a person approve a tool call before it runs, when the caller is a **registered
+agent** (`agt_…`, with credentials of its own) or a **third-party client** (self-registered by CIMD
+or DCR: Claude, ChatGPT, Cursor, any OAuth client). Users and first-party apps never wait, so test
 with such a caller's token: a user's own token is never gated. Read first:
 https://www.pontive.com/docs/guides/agent-approvals.md (*Your MCP server: tool gates*). Each SDK's options in full:
 https://www.npmjs.com/package/@pontive/server (*Agent approvals*),
@@ -121,16 +122,26 @@ https://github.com/pontivehq/pontive-go#approvals. Do not invent options beyond 
 A rule gates a **scope**, and through it every tool the scope lists: give a destructive tool its
 own scope (`files:delete` listing `delete_file`) rather than gating one that also lists read tools.
 
-- Dashboard: *APIs → Scopes → Import MCP tools* offers **Require approval for destructive tools**
-  (a rule on each scope covering a tool marked destructive, approved by the user acted for), or a
-  scope's page, *Approval → Require approval*.
-- Pontive MCP server: `create_approval_rule`. Management API: `POST /v1/approval-rules`
-  (`new Pontive().approvals.createRule(body)` in `@pontive/server`; `approvals.create_rule` in
-  Python, `Approvals.CreateRule` in Go), with `sys:approval:manage`:
+Every rule has **one target**, `callers`: `third_party_clients` (every third-party client, as one
+group: a rule never names one, since a self-registered client's identity is self-asserted),
+`all_agents` (every registered agent), or `agents` with `agent_ids` (1 to 20 named agents). An agent
+target's `acting` is `for_user`, `as_self` or both. To gate a tool for every AI caller, write two
+rules: one for third-party clients, one for every agent.
+
+- Dashboard: *APIs → Scopes → Import MCP tools* offers **Require approval for destructive tools**:
+  two rules on each scope covering a tool marked destructive, approved by the user acted for, one for
+  third-party clients and one for every agent acting for a user. Otherwise *Apps → Third-party
+  clients → Approval rules for third-party clients*, or *Agents → Approval rules* (every agent or
+  named agents). A scope's page only links to the rules gating it.
+- Pontive MCP server: `create_approval_rule`. Management API: `POST /v1/approval-rules` with
+  `sys:approval:manage` (`new Pontive().approvals.createRule(body)` in `@pontive/server`,
+  `approvals.create_rule` in Python, `Approvals.CreateRule` in Go, in the releases after 3.4.1,
+  0.10.1 and v0.10.1; with an earlier client, call the route):
 
 ```json
 {
   "action": { "type": "scope", "api_id": "api_…", "scope": "files:delete" },
+  "callers": "third_party_clients",
   "approver": { "type": "user" },
   "description": "Deleting a file needs your OK"
 }
@@ -139,12 +150,19 @@ own scope (`files:delete` listing `delete_file`) rather than gating one that als
 - `approver`: `{ "type": "user" }` is the user the caller acts for; `{ "type": "permission",
   "permission": "files_admin", "on": "organization", "exclude_user": true }` is anyone holding that
   permission in the caller's organization, never the user acted for. An agent acting as itself has
-  no user: a rule whose `applies_to` holds `agent` needs a permission approver.
+  no user: a rule whose `acting` holds `as_self` needs a permission approver. `acting` defaults to
+  every way the approver can serve (the user approver: `["for_user"]`).
 - `pending_seconds` (default 600, 60 to 259,200) is how long a request waits; `max_window_seconds`
   (default 0, one call only; at most 86,400) lets the approver allow repeat calls for a while.
-- Organizations add their own rules (`create_organization_approval_rule`), and an agent's
-  installation its own; a level only adds requirements, never removes one. One rule per action per
-  level: a second is `409 approval_rule_conflict`, so update the first.
+- Organizations add their own rules (`create_organization_approval_rule`). A rule for one agent in
+  one organization is an organization rule naming it (an agent it defines or has installed); for an
+  agent installed at the root, an instance rule naming it. There are no installation rules. Rules only
+  add requirements, never remove one: an agent named in a rule also meets the rule for every agent.
+- Per action and level owner: one `third_party_clients` rule, one `all_agents` rule, and an agent
+  named in at most one `agents` rule. A second is `409 approval_rule_conflict`, so update the first;
+  an agent that does not exist or is not where the rule is is `400 approval_rule_agent_invalid`.
+- The *Known AI client* and *Uses MCP servers* labels on third-party clients are display only: no rule,
+  check or token reads them.
 
 Pontive then lists the gated scope in the caller's token as `approval_scopes`
 (`principal.approvalScopes`). A new rule reaches a caller from its next token: within 15 minutes

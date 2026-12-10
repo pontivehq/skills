@@ -87,8 +87,9 @@ holding `sys:authz:check`). Use `checkBatch`, `listAccessible` and `filterAccess
 
 ## 5. Approvals: a person in the loop
 
-A customer can require a person's approval before an **agent** (delegated or acting as itself) or
-a **third-party client** does an action: a permission (`invoice_pay` on an invoice), or an API
+A customer can require a person's approval before a **registered agent** (`agt_…`, delegated or
+acting as itself) or a **third-party client** (self-registered by CIMD or DCR, always acting for the
+signed-in user) does an action: a permission (`invoice_pay` on an invoice), or an API
 scope and through it an MCP tool (`pontive-protect-mcp-server` for tools). Users and first-party
 apps never wait. The check then answers **approval required** with a link; the approver signs in
 on Pontive's page and approves once or for a window, and the caller's retry is allowed.
@@ -100,21 +101,31 @@ https://github.com/pontivehq/pontive-python#agent-approvals,
 https://github.com/pontivehq/pontive-go#approvals.
 
 **The rule.** `create_approval_rule` (Pontive MCP server), `POST /v1/approval-rules`, or the
-permission's page in the dashboard (*Approval → Require approval*):
+dashboard's *Agents → Approval rules* (third-party clients' rules: *Apps → Third-party clients*).
+Each rule has one target, `callers`: `third_party_clients` (the whole group; one is never named,
+since its identity is self-asserted), `all_agents`, or `agents` with `agent_ids` (1 to 20). An agent
+target's `acting` is `for_user`, `as_self` or both, by default every way the approver can serve:
 
 ```json
 {
   "action": { "type": "permission", "resource_type": "invoice", "permission": "invoice_pay" },
+  "callers": "all_agents",
   "approver": { "type": "permission", "permission": "invoice_approve", "on": "resource", "exclude_user": true },
   "max_window_seconds": 900
 }
 ```
 
-`approver` `{ "type": "user" }` is the user acted for (it cannot serve an agent acting as itself);
-a permission approver is anyone holding it on the resource or organization. Organizations
-(`create_organization_approval_rule`) and agent installations (`create_…_installation_approval_rule`
-under the installation's root, organization or resource) add rules; a level never removes one,
-and when several match, each needs its approval. `sys:` permissions cannot be gated.
+`approver` `{ "type": "user" }` is the user acted for (it cannot serve `as_self`: an agent acting as
+itself has no user); a permission approver is anyone holding it on the resource or organization.
+Rules are instance (`/v1/approval-rules`) or organization (`create_organization_approval_rule`,
+`/v1/organizations/{organization}/approval-rules`). **A rule for one agent** is an organization rule
+naming it (an agent the organization defines or has installed), or an instance rule for an agent
+installed at the root; there are no installation rules. Rules only add: when several match, each
+needs its approval, and a rule naming an agent adds to the one for every agent. Per action and
+level owner, one `third_party_clients` rule, one `all_agents` rule, and an agent named in one
+`agents` rule (`409 approval_rule_conflict` otherwise). `GET …/approval-rules?agent_id=agt_…` lists
+the rules reaching an agent (`include_organizations=true` on the instance's list adds every
+organization's). `sys:` permissions cannot be gated.
 
 **Your API: gate a permission.** For a gated caller, a gated root or organization permission
 leaves the token's `permissions` claim for `approval_permissions`, so code reading `permissions`

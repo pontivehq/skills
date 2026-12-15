@@ -99,8 +99,8 @@ work as for any organization.
   creates (`POST /v1/users`, import, lazy migration) get none from it.
 - Its default: `none` for a new instance on Free, whose 5-organization cap would refuse the
   sixth sign-up (over the cap a sign-up is `403 quota_exceeded`); `ask` on a paid plan; `create`
-  for an upgraded project. It is decided the first time the settings are read and kept after, a
-  plan change included: read it, and set it when it matters.
+  for an upgraded project. It is decided once, when the instance is created, from the workspace's
+  plan at that moment, and kept after, a plan change included: read it, and set it when it matters.
 - `organization_name_template`: the name of an organization made at sign-up, from `{first_name}`,
   `{last_name}`, `{name}`, `{nickname}`, `{username}` or `{email}`, at most 200 characters;
   `null` gives "My space" in `b2c` and "My organization" in `b2b`.
@@ -127,7 +127,9 @@ Once and never back, by a workspace owner or admin: the project's settings in th
   organizations are named "My organization" unless the template says otherwise.
 - `409`: `preview_stale` (expired, or the figures moved: preview again), `organization_limit_exceeded`
   (on Free an instance holds more than 5 organizations, the preview's `organization_limit`: change
-  plan first), `tenancy_mode_b2b` (already `b2b`). There is no downgrade.
+  plan first), `tenancy_mode_b2b` (already `b2b`). There is no downgrade. On Free, `503
+  service_unavailable` in the seconds after an instance is created, before its region has reported
+  how many organizations it holds: try again shortly.
 - After it, deleting a user who is an organization's last owner is `409 last_owner`, every
   converted one-member organization included: delete the organization first.
 

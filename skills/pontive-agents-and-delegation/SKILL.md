@@ -1,6 +1,6 @@
 ---
 name: pontive-agents-and-delegation
-description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, and require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA). Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, or wants a human to approve an agent's action such as a payment or a delete.
+description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, and require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA), and attribute and cap an agent's billed usage (fromToken, actor limits). Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, wants a human to approve an agent's action such as a payment or a delete, or wants to cap an agent's spend.
 ---
 
 # Agents and delegation in Pontive
@@ -14,7 +14,8 @@ Read: https://www.pontive.com/docs/api-reference/management/agents.md,
 https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
 https://www.pontive.com/docs/sdk/permission-aware-rag.md,
-https://www.pontive.com/docs/guides/agent-approvals.md
+https://www.pontive.com/docs/guides/agent-approvals.md,
+https://www.pontive.com/docs/guides/attribute-usage.md
 
 There is no agents guide page yet: build from the API reference and the steps below. The agent
 side is plain OAuth, plus one SDK helper for asking a person first (CIBA, section 5); do not invent
@@ -205,6 +206,35 @@ listen for `approval_request.approved` (webhooks) instead of polling.
 **Approvers who are signed out** sign in on the hosted page through the instance's **default app**
 (the first first-party app created; *Make default* on the dashboard's Apps page or
 `make_default_app` moves it). With none, a signed-out approver is told the instance has none.
+
+## 6. Billing an agent's usage, and capping it
+
+A resource server that bills usage records **who used** from the token it verified, with a secret key
+holding the **`usage_consume`** role:
+
+```ts
+await pontive.usage.fromToken(principal).track({ transactionId: requestId, eventType: "llm_completion" });
+const d = await pontive.entitlements.fromToken(principal).consume({ feature: "ai_credits", quantity: 12, transactionId: requestId });
+if (d.reason === "actor_limit_reached") return overLimit(d.limit); // the actor limit that refused
+```
+
+A delegated token is recorded as `actor` the agent (with its `agent_instance`) `on_behalf_of` the
+user; an agent's own token as the agent alone, and it has no organization, so pass the Customer:
+`fromToken(principal, { customerId })`. Python `from_token`, Go `FromToken`.
+
+**Actor limits** cap an agent's usage of a metered feature per period: one named agent, or `each`
+agent with an allowance of its own, `hard` or `soft`, with `warn_at` percentages. Delegated usage
+counts against the agent **and** the person. Three sources apply at once, the lowest wins:
+
+- **plan**: a package's `actor_limits`, a contract edit (`set_actor_limit`, the only way to raise one)
+  or billing settings' `default_actor_limits`;
+- **manual**: yours on one Customer, `POST /v1/billing/actor-limits`;
+- **customer**: the organization's admins, `PUT /v1/me/billing/actor-limits`, where the package's
+  `self_service.actor_limits` allows. A delegated token can never write it: an agent cannot lift its
+  own cap.
+
+Watch `actor_limit.threshold_reached` and `actor_limit.reached`. The **`pontive-billing`** skill and
+https://www.pontive.com/docs/guides/cap-agent-spend.md have the details.
 
 ## Rules
 

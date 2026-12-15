@@ -38,7 +38,10 @@ when it sees `uv.lock` / `poetry.lock`; `go get github.com/pontivehq/pontive-go/
 **Agent mode is automatic** when `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `CI`
 is set, or with `--json`: no prompts, one JSON object on stdout, the claim link printed instead of a
 browser opened. Writes outside `.env.local`, `.pontive/` and the files `init` scaffolds need `--yes`.
-`--region us|eu|au` (or `PONTIVE_REGION`) chooses the region.
+`--region us|eu|au` (or `PONTIVE_REGION`) chooses the region. `--tenancy-mode b2b` (or
+`PONTIVE_TENANCY_MODE=b2b`) creates a `b2b` instance instead of a `b2c` one (section 2's table); it is
+written to `.env.local` as `PONTIVE_TENANCY_MODE`, so the dev server's keyless mode makes any later
+instance in the same mode.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -76,7 +79,7 @@ const { createPublicKey } = require("node:crypto"); const fs = require("node:fs"
 const { kty, crv, x, y } = createPublicKey(fs.readFileSync(".pontive/handoff.pem")).export({ format: "jwk" });
 fs.writeFileSync(".pontive/request.json", JSON.stringify({
   name: "Acme Notes",                       // the project name the developer will see
-  tenancy_mode: "b2c",                      // or "b2b"; never changes
+  tenancy_mode: "b2c",                      // or "b2b"; b2c upgrades to b2b once, never back
   app: { type: "web" },                     // "web" (server sessions, client secret), "spa" or "native"
   encryption_key: { kty, crv, x, y },
   client: { name: "auth.md", agent: "claude-code" }, // free text: your tool and agent
@@ -89,7 +92,7 @@ All fields are optional:
 | --- | --- | --- |
 | `name` | `Untitled app` | The project's name; the claimer may rename it |
 | `region` | the region nearest the caller, by country | `us`, `eu` or `au`. Immutable, also after the claim. The response says which was chosen |
-| `tenancy_mode` | `b2c` | `b2b` (customers are organizations) or `b2c`. Immutable |
+| `tenancy_mode` | `b2c` | `b2c`: every user gets one organization of their own, and custom resource types (fine-grained authorization, sharing between users) are refused. `b2b`: customers are organizations with members. A `b2c` project can be upgraded to `b2b` once, never back. An app that shares resources between users starts in `b2b`; its B2B uplift and organization meter start at the claim |
 | `app.type` | `web` | `web`: a confidential app with a client secret. `spa`: a public app with PKCE. `native`: a public native app |
 | `app.redirect_uris` | `http://localhost/api/auth/callback`, `http://127.0.0.1/api/auth/callback` | Loopback only. A URI without a port matches any port |
 | `encryption_key` | none | A public JWK, `EC` P-256 or `OKP` X25519, never a private part. Without it the secrets are in the body in plain text |
@@ -201,7 +204,7 @@ https://www.pontive.com/docs/guides/docs-mcp-server.md.
 
 | Where | What |
 | --- | --- |
-| `.env.local` | `PONTIVE_ISSUER` (the `issuer`), `PONTIVE_CLIENT_ID` (the `app_id`), `PONTIVE_CLIENT_SECRET` (`web` only), `PONTIVE_SESSION_SECRET` (32 or more random characters you generate, never Pontive), `PONTIVE_SECRET_KEY`, `PONTIVE_INSTANCE_ID` |
+| `.env.local` | `PONTIVE_ISSUER` (the `issuer`), `PONTIVE_CLIENT_ID` (the `app_id`), `PONTIVE_CLIENT_SECRET` (`web` only), `PONTIVE_SESSION_SECRET` (32 or more random characters you generate, never Pontive), `PONTIVE_SECRET_KEY`, `PONTIVE_INSTANCE_ID`; `PONTIVE_TENANCY_MODE=b2b` for a `b2b` instance |
 | `.pontive/keyless.json` | `{ "instance_id", "issuer", "app_id", "claim_token", "expires_at", "region" }` |
 
 - Both are gitignored: `.env.local` and `.pontive/` are in `.gitignore` before anything is written.
@@ -222,7 +225,8 @@ Details: https://www.pontive.com/docs/unclaimed-instances.md
 - **Loopback redirects only**: `localhost`, `127.0.0.1` or `[::1]`, `http` or `https`; anything else
   is `422 redirect_uri_not_loopback`. On a sandbox instance a loopback redirect URI or origin
   registered without a port matches any port, so the dev server may change ports.
-- **Free's features and caps**: for example 10,000 monthly active users, 2 apps, 5 organizations.
+- **Free's features and caps**: for example 10,000 monthly active users, 2 apps, 5 organizations in a
+  `b2b` instance (a `b2c` instance's one per user count nowhere).
 - **While unclaimed**: no custom domains, no webhooks, no generic OIDC or SAML connections, Pontive's
   default branding, and sign-in email only (verification codes and links, password resets: 100 a day,
   5 an hour to one address); invitations are created but not emailed. These refusals are

@@ -31,6 +31,13 @@ With the Pontive MCP server (`https://mcp.pontive.com/mcp`) or the management AP
 | Install it where it works, with `roles` (`delegated_only: true` lends them only to delegations) | `install_organization_agent`, `install_root_agent`, `install_resource_agent` | `POST /v1/organizations/{organization}/agent-installations` |
 | Give it API access: a client grant on each registered API (replaces the API's grants: list them first) | `list_api_clients`, `set_api_clients` | registered APIs |
 
+**In a `b2c` project** each user's own organization is where an agent acts for them. Define it at
+the instance, offer it to all organizations (`org_access: all`) and set `auto_install: true`: it is
+installed in each user's organization when they are created, and, turned on later, in every
+existing one in the background. An organization-defined agent and `org_access: selected` answer
+`409 tenancy_mode_b2c`. The grant names the user's organization (the token's `org_id`); there are
+no resources to install on. After an upgrade to `b2b` the installations stay where they are.
+
 **Credentials are never minted by an MCP tool.** Create the agent's client secret in the dashboard
 (or `POST /v1/agents/{agent_id}/client-secrets` from a trusted backend), or use a public key
 (`private_key_jwt`) or a federated credential, so no secret passes through a model.

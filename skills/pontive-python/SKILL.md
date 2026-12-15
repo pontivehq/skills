@@ -80,7 +80,8 @@ app.add_middleware(PontiveMiddleware, auth=auth)
   matches any port on a sandbox instance) as a redirect URI, and `https://<origin>/login` as a
   post-logout redirect URI. Failed sign-ins land on `/login?error=...`: give the app a `/login` page.
 - `Session`: `user` (`id`, `email`, `name`, ...), `access_token`, `expires_at` (epoch **seconds**),
-  `organization` (`id`, `roles`, `permissions` or `None`), `claims`.
+  `organization` (`id`, `roles`, `permissions`, or `None` outside one: a `b2b` user in none, a
+  `b2c` user while their own is suspended), `claims`.
 - No client secret means browser mode: the browser SDK signs in, and the server reads the
   `__Host-pontive_access` cookie through the auth proxy at `/__pontive`.
 
@@ -113,7 +114,7 @@ import pontive
 
 client = pontive.Pontive()
 user = client.users.create({"email": "ada@example.com"})
-org = client.organizations.create({"name": "Acme", "owners": [user["id"]]})
+org = client.organizations.create({"name": "Acme", "owners": [user["id"]]})  # b2b; b2c: 409 tenancy_mode_b2c
 for member in client.organizations.list_members(org["id"]):
     print(member["user"]["email"], member["roles"])
 ```

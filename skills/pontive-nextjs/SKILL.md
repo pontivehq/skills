@@ -86,7 +86,7 @@ Read the session in a server component:
 ```tsx
 const session = await pontive().auth();   // null when signed out
 session?.user.email;
-session?.organization;                     // { id, roles, permissions } or null
+session?.organization;                     // { id, roles, permissions }; null outside one (b2c: only while suspended)
 ```
 
 ## 3. Rules

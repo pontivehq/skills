@@ -89,7 +89,8 @@ CLI's generated `pontive.ts` does.
   secret locally; Pontive never issues one.
 - Only the server spends the refresh token. Do not add a browser SDK that refreshes too.
 - Organizations: `/api/auth/login?organization_id=org_…` starts in one; `session.organization` is
-  `{ id, roles, permissions }` or `null` (`pontive-organizations-and-roles` skill).
+  `{ id, roles, permissions }`, or `null` outside one: a `b2b` user in none, a `b2c` user while
+  their own organization is suspended (`pontive-organizations-and-roles` skill).
 - Failed sign-ins land on `/login?error=…` and sign-out ends there: give the app a `/login` page.
 - Python and Go servers have their own SDKs with the same routes, variables and cookie: the
   `pontive-python` and `pontive-go` skills. A Node, Python and Go app on one host with the same cookie

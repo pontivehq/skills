@@ -10,5 +10,6 @@ This app uses [Pontive](https://www.pontive.com) for sign-in, sessions, organiza
   - Secret keys (`pontive_sk_…`), client secrets and session secrets live only in server-side environment variables: never in browser code, a `NEXT_PUBLIC_` or `VITE_` variable, a log or a committed file. The app id (`app_…`) and auth domain are public.
   - Build against a sandbox instance (`…-<instance>.auth.<region>.pontive.dev`), never production.
   - An API accepts only access tokens issued for it: check `typ` `at+jwt`, `iss`, `aud` (the API's identifier) and the scope.
-  - `roles` and `permissions` are arrays; check the permission you need. Tenant data keys on `org_id`, never `sub`.
+  - `roles` and `permissions` are arrays; check the permission you need. Tenant data keys on `org_id`, never `sub`, in a `b2c` project too: there every user has one organization of their own, and its `org_id` is in their token.
+  - A `b2c` project refuses what would give an organization a second member, custom resource types included (`409 tenancy_mode_b2c`); it is upgraded to `b2b` once, never back, after the user has seen the upgrade preview's charges.
   - A delegated token (`act` claim) is an agent acting for the user: never act on `sub` alone.

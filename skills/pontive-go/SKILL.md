@@ -88,7 +88,8 @@ log.Fatal(http.ListenAndServe(":3000", auth.Middleware(mux)))  // serves /api/au
   on a sandbox instance) as a redirect URI and `https://<origin>/login` as a post-logout redirect
   URI; give the app a `/login` page for `?error=`.
 - `Session`: `User`, `AccessToken`, `ExpiresAt` (`time.Time`), `Organization` (`ID`, `Roles`,
-  `Permissions` or nil), `Claims`.
+  `Permissions`, or nil outside one: a `b2b` user in none, a `b2c` user while their own is
+  suspended), `Claims`.
 - No `ClientSecret` means browser mode, which reads a cookie only an **auth proxy in front of the Go
   server** (CDN, ingress, nginx; Vite in development) makes first-party. The SDK has no proxy.
 
@@ -122,6 +123,7 @@ Guide: https://www.pontive.com/docs/go/management-api.md
 ```go
 client, err := management.New(management.Config{}) // PONTIVE_SECRET_KEY names the instance and region
 user, err := client.Users.Create(ctx, &management.CreateUserRequest{Email: "ada@example.com"})
+// b2b; in b2c each user already has their own, and this is 409 tenancy_mode_b2c
 org, err := client.Organizations.Create(ctx, &management.CreateOrganizationRequest{Name: "Acme", Owners: []string{user.ID}})
 for m, err := range client.Organizations.AllMembers(ctx, org.ID, nil) {
 	if err != nil {

@@ -30,6 +30,11 @@ its README: `npx pontive@latest migrate --help`, or https://www.npmjs.com/packag
   map source roles with `--role-map source_role=pontive_role,…` (e.g. Clerk
   `org:admin=owner,org:member=member`); roles other than `owner` and `admin` must exist on the
   `org` type first. A member holding an unmapped role is left out (`role_not_mapped`).
+- The project's tenancy mode decides what users get. In `b2c` every imported user, by import or at
+  a lazy sign-in, gets their own organization, deleted with them by a revert, and organizations
+  are refused (`409 tenancy_mode_b2c`): a source with team organizations goes into a `b2b`
+  instance. In `b2b` imported users get no organization from `sign_up_organization`; the import's
+  organizations place them.
 - Root roles, the user's roles on the instance outside any organization: a user line's `root_roles`
   (Cognito's groups are exported there). The same `--role-map` maps them, and the import grants
   them with the user in the same batch (`pontive` 1.22+; the key needs `sys:root:grant`); the roles

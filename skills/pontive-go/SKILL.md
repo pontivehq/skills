@@ -134,8 +134,10 @@ for m, err := range client.Organizations.AllMembers(ctx, org.ID, nil) {
 ```
 
 Methods are the API's operation ids without the service's noun (`client.Users.ListSessions`,
-`client.Authn.PasswordPolicy.Update`); optional body fields are pointers (`management.Ptr`); query
-and header parameters are a `…Params` struct. A refusal is `*management.APIError` (`Code`,
+`client.Authn.PasswordPolicy.Update`); optional body fields are pointers (`management.Ptr`), except
+the few update fields where null clears something, such as an agent's `JWKSURI`, which are
+`management.Nullable[T]`: leave it zero to keep the value, `management.Null[T]()` to clear it,
+`management.Value(v)` to set it; query and header parameters are a `…Params` struct. A refusal is `*management.APIError` (`Code`,
 `RequestID`); match it with `errors.Is(err, management.ErrNotFound)` and the other sentinels.
 Retries and idempotency keys are built in.
 

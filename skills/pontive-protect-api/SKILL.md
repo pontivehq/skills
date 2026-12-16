@@ -140,7 +140,10 @@ Python (`pontive` 0.21.0+): `client.decisions.require_and_consume(principal, per
 resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...)` and `require_and_hold(...,
 lines=[...])`, or the FastAPI dependencies `require_and_consume(rs, client.decisions, ...)` and
 `require_and_hold(...)` from `pontive.fastapi`, which take an `AsyncPontive`'s decisions and read the
-`Idempotency-Key` header as the transaction id. Go (`pontive-go` v0.23.0+, package `decisions`):
+`Idempotency-Key` header as the transaction id. A held FastAPI route sets `request.state.usage`; from
+`pontive` 0.21.1 one that sets none is settled at the held lines on success and released when it raises
+or answers 400 or more, as in Express, with `add_resource_server` recording the status.
+Go (`pontive-go` v0.23.0+, package `decisions`):
 `d.RequireAndConsume(ctx, p, decisions.ConsumeRequest{...})` and `d.RequireAndHold`, or
 `d.ConsumeMiddleware(build)` and `d.HoldMiddleware(build)` behind `rs.RequireBearer()`, with
 `decisions.WriteError(w, err)` for a refusal.

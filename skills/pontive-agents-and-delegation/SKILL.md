@@ -1,6 +1,6 @@
 ---
 name: pontive-agents-and-delegation
-description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, and require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA), and attribute and cap an agent's billed usage (fromToken, actor limits). Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, wants a human to approve an agent's action such as a payment or a delete, or wants to cap an agent's spend.
+description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA), decide and bill an agent's paid call in one request (the decision, actor limits), find out why an agent was refused (explain_access), and cap how many agents an organization installs. Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, wants a human to approve an agent's action such as a payment or a delete, wants to cap an agent's spend or installs, or asks why an agent may not do something.
 ---
 
 # Agents and delegation in Pontive
@@ -15,7 +15,11 @@ https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
 https://www.pontive.com/docs/sdk/permission-aware-rag.md,
 https://www.pontive.com/docs/guides/agent-approvals.md,
-https://www.pontive.com/docs/guides/attribute-usage.md
+https://www.pontive.com/docs/guides/attribute-usage.md,
+https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md,
+https://www.pontive.com/docs/guides/explain-access.md,
+https://www.pontive.com/docs/guides/charge-per-agent.md,
+https://www.pontive.com/docs/reference/installed-agent-limits.md
 
 There is no agents guide page yet: build from the API reference and the steps below. The agent
 side is plain OAuth, plus one SDK helper for asking a person first (CIBA, section 5); do not invent
@@ -27,10 +31,15 @@ With the Pontive MCP server (`https://mcp.pontive.com/mcp`) or the management AP
 
 | Step | MCP tool | API |
 | --- | --- | --- |
-| Define it: `name`, `owner_type`, `requested_roles`, `token_ttl` (60–3600 s, default 900) | `create_agent` | `POST /v1/agents` |
+| Define it: `name`, `key`, `owner_type`, `requested_roles`, `token_ttl` (60–3600 s, default 900) | `create_agent` | `POST /v1/agents` |
 | Offer an instance agent to organizations (`org_access: all` or `selected`) | `add_agent_organizations` | `POST /v1/agents/{agent_id}/organizations` |
 | Install it where it works, with `roles` (`delegated_only: true` lends them only to delegations) | `install_organization_agent`, `install_root_agent`, `install_resource_agent` | `POST /v1/organizations/{organization}/agent-installations` |
 | Give it API access: a client grant on each registered API (replaces the API's grants: list them first) | `list_api_clients`, `set_api_clients` | registered APIs |
+
+An instance agent's **`key`** (`^[a-z][a-z0-9_]*$`, 2 to 64 characters, unique in the instance) is
+generated from its name when you give none (`Research Assistant` is `research_assistant`; one already
+taken is `409 key_conflict`, so give another) and never changes. Packages price agents by key, so give
+an agent the same key in every instance. An organization's own agents have none.
 
 **In a `b2c` project** each user's own organization is where an agent acts for them. Define it at
 the instance, offer it to all organizations (`org_access: all`) and set `auto_install: true`: it is
@@ -207,15 +216,43 @@ listen for `approval_request.approved` (webhooks) instead of polling.
 (the first first-party app created; *Make default* on the dashboard's Apps page or
 `make_default_app` moves it). With none, a signed-out approver is told the instance has none.
 
-## 6. Billing an agent's usage, and capping it
+## 6. An agent's paid call: the decision, and capping its spend
 
-A resource server that bills usage records **who used** from the token it verified, with a secret key
-holding the **`usage_consume`** role:
+A resource server that bills uses a secret key with the **`decision`** role: `sys:authz:check`,
+`sys:billing:check`, `sys:meter:ingest` and `instance:read`. A paid call is **decided in one request**,
+`POST https://authz.{region}.pontive.com/v1/decisions`: may the caller do it, by the token it called
+with, and is it paid for. Allowed, it is charged; a call priced after it runs holds its worst case
+(`requireAndHold`) and settles what it used.
+
+```ts
+const d = await pontive.decisions.requireAndConsume(principal, {
+  permission: "invoice_pay", resource: { type: "invoice", id },
+  feature: "ai_credits", quantity: 12, transactionId: requestId, // one per call, the same on each retry
+}); // a refusal throws AuthorizationRefusedError, an approval error, or EntitlementRefusedError
+```
+
+Python `client.decisions.require_and_consume(principal, permission=..., resource=ResourceRef(...),
+feature=..., quantity=12, transaction_id=...)`; Go `d.RequireAndConsume(ctx, p,
+decisions.ConsumeRequest{...})` from `github.com/pontivehq/pontive-go/decisions`. A refusal names
+its half and one reason:
+
+| `refused_by` | `reason` |
+| --- | --- |
+| `authorization` | `delegation_inactive`, the user's grant to the agent is no longer live; `outside_organization`, the object is outside the token's organization; `not_permitted`, with `refused_side` `subject` (the user), `actor` (the agent) or `both` |
+| `approval` | `approval_required`, `approval_denied`, `approval_expired`, `approval_queue_full`, `approval_rate_limited`, `approval_limit_reached`, as in section 5. Billing is checked first, so no one approves a call that could not be paid |
+| `entitlement` | A consume's: `not_entitled`, `allowance_exhausted`, `balance_exhausted`, `access_restricted`, `budget_reached`, `actor_limit_reached` |
+
+The SDK always asks: a permission in the token is no local pass, so a revoked delegation stops the
+agent's next paid call. Answer the caller the coarse reason, never an explanation (section 7). Routes,
+MCP tools and the HTTP body: https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and the
+`pontive-protect-api` and `pontive-protect-mcp-server` skills.
+
+**Usage without a decision.** The same key records who used from the verified token:
 
 ```ts
 await pontive.usage.fromToken(principal).track({ transactionId: requestId, eventType: "llm_completion" });
-const d = await pontive.entitlements.fromToken(principal).consume({ feature: "ai_credits", quantity: 12, transactionId: requestId });
-if (d.reason === "actor_limit_reached") return overLimit(d.limit); // the actor limit that refused
+const c = await pontive.entitlements.fromToken(principal).consume({ feature: "ai_credits", quantity: 12, transactionId: requestId });
+if (c.reason === "actor_limit_reached") return overLimit(c.limit); // the actor limit that refused
 ```
 
 A delegated token is recorded as `actor` the agent (with its `agent_instance`) `on_behalf_of` the
@@ -236,6 +273,72 @@ counts against the agent **and** the person. Three sources apply at once, the lo
 Watch `actor_limit.threshold_reached` and `actor_limit.reached`. The **`pontive-billing`** skill and
 https://www.pontive.com/docs/guides/cap-agent-spend.md have the details.
 
+## 7. Why was the agent refused: explain access
+
+`POST https://api.{region}.pontive.com/v1/authz/explain`, the Pontive MCP server's read-only
+`explain_access`, or **Explain access** on an agent's or a user's dashboard page answers why a user,
+service account or agent acting for a user may or may not do a permission on an object **now**, and
+with a `feature` whether billing would pay. It changes nothing: no approval made or spent, nothing
+consumed. Ask it instead of reading roles, memberships and installations by hand.
+
+```ts
+const admin = new Pontive(); // an owner, admin, developer or viewer key, never the decision key
+const answer = await admin.authz.explainAccess({
+  subject: { type: "user", id: "user_…" },
+  actor: "agt_…", // the agent acting for the user; leave it out to explain the subject alone
+  permission: "invoice_pay",
+  resource: { type: "invoice", id: "res_…" },
+  organization_id: "org_…", // stands in for the token's organization
+  feature: "ai_credits",    // optional: adds billing's check, recording nothing
+});
+```
+
+Python `client.authz.explain_access({...})`; Go `client.Authz.ExplainAccess(ctx,
+&management.AccessExplanationRequest{...})`. The answer reads as a decision's (`allowed`,
+`refused_by`, `reason`) plus `explanation`:
+
+- **`authorization.steps`**, in evaluation order, each `allowed`, `refused` or `not_reached`; the first
+  `refused` is the answer. `delegation` is `live` with its `dlg_` grant, or refused with `cause`
+  `user_inactive`, `agent_inactive`, `installation_inactive`, `grant_expired` or `no_grant`; then
+  `bound`, `subject`, `actor` (with the agent's `installations`, `delegated_only` ones included) and
+  `approval`. Each `matched` role names where it is held (`on`) and how (`via`: `membership`, `group`,
+  `root`, `installation`, `service_account`), and `confers` for an ancestor's role.
+- **`granted_by`**: the roles that would grant the permission on the object, what to give the user or
+  the agent's installation.
+- **`entitlement.steps`**, with a feature: `feature`, `allowance`, `balance`, `budget`, and
+  `actor_limits` with every limit that applies.
+
+It needs `sys:authz:explain`, which the owner, admin, developer and viewer roles hold and a `decision`
+key never does (`403 explain_not_permitted`, also for `explain: true` on a decision); at most 20 a
+second per instance (`429 explain_rate_limited`). **Never show it to the agent** or return it from your
+API: it names the roles that would let the call through. Refused decisions are on an agent's
+**Activity** tab and in the request log (`GET /v1/logs/requests?decision=refused`), whose entry links
+to **Explain access now**, prefilled. https://www.pontive.com/docs/guides/explain-access.md has the
+answer in full.
+
+## 8. How many agents an organization may install
+
+An organization's **installed-agent limits** cap how many distinct agents are installed in it, on it
+and on its resources. Two sources apply together: `billing`, written from the plan's `agents`
+subscriptions (https://www.pontive.com/docs/guides/charge-per-agent.md, `pontive-billing`), and
+`manual`, yours.
+
+- **Read** `GET /v1/organizations/{organization}/agent-limits`: `agent_limits` by source, and
+  `agent_limit_effective`, each with its `count`, so your app shows "4 of 10" and disables Install at the
+  limit. An organization member's token with the agent-read scope may read it.
+  `pontive.organizations.getAgentLimits(org)`, `client.organizations.get_agent_limits(org)`,
+  `client.Organizations.GetAgentLimits(ctx, org)`.
+- **Set** `PUT /v1/organizations/{organization}/agent-limits/manual` with
+  `{ "limits": [{ "agents": { "definer": "any" }, "limit": 25 }] }`, at most 10; `DELETE` removes them.
+  Needs `sys:org:suspend`. Writing the `billing` source while billing is on is `403 forbidden`.
+- **Refused:** an install, an organization's creation of its own agent, or a resume past a limit is
+  `409 installed_agent_limit_reached`, its `details` naming the filter and the limit:
+  `InstalledAgentLimitReachedError` (`agents`, `limit`) in TypeScript and Python,
+  `apiErr.InstalledAgentLimitReached()` in Go. Auto-installs at the limit are skipped; lowering a limit
+  removes nothing. It is not `422 agent_limit_reached`, which caps how many agents may be defined.
+
+https://www.pontive.com/docs/reference/installed-agent-limits.md has the filters and errors.
+
 ## Rules
 
 - Never hand a user's refresh token or a client secret to a model or log it.
@@ -245,3 +348,5 @@ https://www.pontive.com/docs/guides/cap-agent-spend.md have the details.
   `approval_required` answer (another token, another route, the check skipped). Losing the
   authority behind a request (revoked grant, suspended installation) cancels it.
 - Organizations can block or allow third-party clients and agents (`client-policy` routes).
+- Answer an agent with a decision's coarse `reason`, never an explanation or `granted_by`: those are
+  for the people who administer access.

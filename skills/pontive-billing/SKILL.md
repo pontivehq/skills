@@ -1,9 +1,9 @@
 ---
 name: pontive-billing
-description: Bill metered usage to the caller's Customer with Pontive and cap what each member, agent or third-party client uses - send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a usage_consume secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
+description: Bill metered usage to the caller's Customer with Pontive, price AI with prepaid credits, and cap what each member, agent or third-party client uses - set up AI credits pricing from the ai_credits_starter catalog template (render, a create_only dry run, then the import), send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a decision secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, price a plan per installed agent, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, sets up AI credits pricing, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
 ---
 
-# Usage, entitlements and actor limits in Pontive
+# Usage, AI credits, entitlements and actor limits in Pontive
 
 A **Customer** (`cus_…`), usually an organization's, pays. Usage events go to the ingest host; checks
 and consumes of a feature go to the authz host; packages, contracts and limits live on the management
@@ -13,23 +13,128 @@ reports and **actor limits** (`alim_…`), which cap one actor's usage inside th
 
 Read: https://www.pontive.com/docs/guides/attribute-usage.md,
 https://www.pontive.com/docs/guides/cap-agent-spend.md,
+https://www.pontive.com/docs/guides/price-an-ai-product-with-credits.md,
+https://www.pontive.com/docs/reference/catalog-templates.md,
 https://www.pontive.com/docs/sdk/management-api.md (*Usage and entitlements by token*),
 https://www.pontive.com/docs/api-reference/management/billing-actor-limits.md,
 https://www.pontive.com/docs/api-reference/management/billing-usage.md,
 https://www.pontive.com/docs/api-reference/authz/billing-entitlements.md
 
-The Pontive MCP server has no billing tools: use the SDKs or the API.
+The Pontive MCP server's billing tools are the catalog template ones, `list_catalog_templates`,
+`render_catalog_template` and `import_catalog` (section 2); for everything else use the SDKs or the API.
 
-## 1. The key
+## 1. The keys
 
-`fromToken` needs an instance secret key with the **`usage_consume`** role: `sys:meter:ingest`,
-`sys:billing:check` and `instance:read`, nothing else. The dashboard calls it **Usage consume**; the
-platform API takes `"role": "usage_consume"`. Read it from `PONTIVE_SECRET_KEY`; never hard-code it,
-never send it to a browser. A `usage_ingest` key only sends events for a Customer you name.
-Writing packages, contracts and limits needs `sys:billing:manage`, which the `admin` role holds: a
-different key, used by setup scripts or your backend, never by the request path.
+The request path uses an instance secret key with the **`decision`** role: `sys:authz:check`,
+`sys:billing:check`, `sys:meter:ingest` and `instance:read`, nothing else. The dashboard calls it
+**Decision**; the platform API takes `"role": "decision"`. It sends usage and consumes through
+`fromToken`, decides a paid call in one request (`requireAndConsume`, `requireAndHold`:
+https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and the `pontive-protect-api` and
+`pontive-protect-mcp-server` skills) and meters LLM calls
+(https://www.pontive.com/docs/guides/meter-llm-calls.md). It never holds `sys:authz:explain`. Read it
+from `PONTIVE_SECRET_KEY`; never hard-code it, never send it to a browser. A `usage_ingest` key only
+sends events for a Customer you name.
+Writing packages, contracts, limits and the catalog needs `sys:billing:manage`, which the `admin` role
+holds: a different key, used by setup scripts or your backend, never by the request path. Listing and
+rendering catalog templates need only `sys:billing:read`.
 
-## 2. Usage and consume from the token
+## 2. Set up AI credits pricing
+
+The **`ai_credits_starter`** catalog template builds a credits product in one import: the `ai_credits`
+pricing unit, the `llm_call` event type, four token meters (`llm_input_tokens`,
+`llm_cached_input_tokens`, `llm_cache_write_tokens`, `llm_output_tokens`) priced per model from the
+providers' list prices, `llm_calls`, the `ai_requests` and `premium_models` features, a 1,000-credit
+pack, the `ai_free` and `ai_pro` packages and the `ai_agents` add-on. Billing **renders** it with your
+parameters into an ordinary `billing-catalog/v1` document, and you **import** that with
+`mode: "create_only"`, which only adds: an object your catalog already has with a difference is a
+conflict, never a change. It has no catalog rules; those stay yours.
+
+| Parameter | Default |
+| --- | --- |
+| `currency` | `USD`, the rate card's |
+| `credit_price` | `0.01`: one credit, in the currency |
+| `markup` | `0.3` over the providers' list prices, 0 to 10 |
+| `key_prefix` | None. 1 to 16 lowercase letters, digits and underscores, starting with a letter: `acme` gives `acme_ai_credits`, `acme_llm_call`, `acme_ai_pro` |
+| `providers` | `openai` and `anthropic` |
+| `seat_price`, `seat_credits` | `20` and `1000`: a seat a month on `ai_pro`, and the credits it grants |
+| `agent_price`, `agent_credits` | `20` and `1000`: an installed agent a month in `ai_agents`, and its credits |
+
+Show the user the template's parameters and defaults from the list before rendering, and render with
+a `key_prefix` when the catalog may already hold the template's keys. Then a dry run, the plan shown
+to the user, and the import only when the plan has no conflicts (`@pontive/server` 3.22.1+, `pontive`
+0.21.0+, `pontive-go` v0.23.0+):
+
+```ts
+import { Pontive } from "@pontive/server";
+
+const admin = new Pontive(); // a key with sys:billing:manage, not the decision key
+
+for await (const t of admin.billing.catalog.templates.list()) console.log(t.key, t.version, t.parameters);
+
+const { document } = await admin.billing.catalog.templates.render("ai_credits_starter", {
+  parameters: { key_prefix: "acme", currency: "EUR", seat_price: "25" }, // each one left out takes its default
+});
+const plan = await admin.billing.catalog.import({ document, mode: "create_only" }); // a dry run
+if (plan.conflicts.length === 0) {
+  await admin.billing.catalog.import({ document, mode: "create_only", dry_run: false });
+}
+```
+
+Python:
+
+```python
+client = pontive.Pontive()   # a key with sys:billing:manage, not the decision key
+for t in client.billing.catalog.templates.list():
+    print(t["key"], t["version"], t["parameters"])
+rendered = client.billing.catalog.templates.render("ai_credits_starter", {"parameters": {"key_prefix": "acme"}})
+plan = client.billing.catalog.import_({"document": rendered["document"], "mode": "create_only"})   # a dry run
+if not plan["conflicts"]:
+    client.billing.catalog.import_({"document": rendered["document"], "mode": "create_only", "dry_run": False})
+```
+
+Go:
+
+```go
+client, err := management.New(management.Config{}) // a key with sys:billing:manage, not the decision key
+for t, err := range client.Billing.Catalog.Templates.All(ctx, nil) { /* t.Key, t.Version, t.Parameters */ }
+rendered, err := client.Billing.Catalog.Templates.Render(ctx, management.TemplateAICreditsStarter,
+	&management.RenderCatalogTemplateRequest{Parameters: map[string]any{"key_prefix": "acme"}})
+req := rendered.ImportRequest() // mode create_only, a dry run
+plan, err := client.Billing.Catalog.Import(ctx, req)
+if err == nil && len(plan.Conflicts) == 0 {
+	req.DryRun = management.Ptr(false)
+	_, err = client.Billing.Catalog.Import(ctx, req)
+}
+```
+
+- **Always name `mode: "create_only"`.** The import route's default is `apply`, which changes existing
+  objects to the document's. `dry_run` is `true` unless you send `false`.
+- **The plan** lists `created`, `changed`, `unchanged`, `absent` (yours, left alone) and `conflicts`,
+  each `{ kind, key, field, message }`. An apply with any conflict is `409 import_conflict` and applies
+  nothing. The same render imported twice changes nothing.
+- **Pass the rendered document unchanged.** To change it, render again with other parameters; change
+  the imported objects afterwards as any catalog object: the template never touches them again.
+- **The MCP server:** `list_catalog_templates`, then `render_catalog_template`, then `import_catalog`
+  with `body.mode` `create_only`, a dry run unless `body.dry_run` is `false`. Show the user the plan and
+  get their go-ahead before the call with `dry_run: false`.
+- **A newer version** (`YYYY-MM`, listed in `versions`): render it with the same parameters and the
+  same `key_prefix`, and import with `mode: "apply"`, dry run first: new models are new rates, changed
+  prices are rates appended from now.
+- **Errors:** `404 template_not_found`, `422 template_parameters_invalid` (one `details` entry per
+  `parameters.<key>`), `409 import_conflict`, and on the import `403 module_required` while the
+  instance's billing is off; listing and rendering still answer then.
+
+**Meter calls against it** with the metered LLM client, the preset and the same prefix:
+`pontive.ai.fromToken(principal).fetch({ preset: "ai_credits_starter", keyPrefix: "acme" })` as the
+OpenAI or Anthropic SDK's `fetch`; Python
+`with client.ai.from_token(principal).bind(preset="ai_credits_starter", key_prefix="acme"):`; Go
+`ai.Bind(ctx, b.Entitlements.FromToken(p), ai.Preset(ai.PresetStarter), ai.KeyPrefix("acme"))`. Each
+call is held before the provider is called and settled with the tokens it reported:
+https://www.pontive.com/docs/guides/meter-llm-calls.md,
+https://www.pontive.com/docs/python/meter-llm-calls.md,
+https://www.pontive.com/docs/go/meter-llm-calls.md. The token features are `on_unavailable: deny`.
+
+## 3. Usage and consume from the token
 
 In a handler behind the resource server's middleware, pass the **verified principal**, never a raw
 token.
@@ -40,7 +145,7 @@ TypeScript (`@pontive/server` 3.10.0+; the actor-limit helpers 3.17.0+):
 import { Pontive } from "@pontive/server";
 import { actorLimitReached } from "@pontive/server/management";
 
-const pontive = new Pontive(); // PONTIVE_SECRET_KEY: usage_consume
+const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
 
 await pontive.usage.fromToken(principal).track({
   transactionId: requestId, // yours, fixed when the usage happens: repeats are dropped
@@ -60,7 +165,7 @@ await pontive.usage.close(); // on SIGTERM; `flush()` before a serverless handle
 Python (`pontive` 0.13.0+; `actor_limit_reached` 0.17.0+):
 
 ```python
-client = pontive.Pontive()   # PONTIVE_SECRET_KEY: usage_consume
+client = pontive.Pontive()   # PONTIVE_SECRET_KEY: a key with the decision role
 client.usage.from_token(principal).track(transaction_id=request_id, event_type="llm_completion",
                                          properties={"model": "gpt-5"})
 result = client.entitlements.from_token(principal).consume("ai_credits", quantity=12, transaction_id=request_id)
@@ -70,7 +175,7 @@ if pontive.management.actor_limit_reached(result) is not None: ...
 Go (`github.com/pontivehq/pontive-go/billing`, v0.14.0+; `ActorLimitReached()` v0.18.0+):
 
 ```go
-b, err := billing.New(billing.Config{}) // PONTIVE_SECRET_KEY: usage_consume
+b, err := billing.New(billing.Config{}) // PONTIVE_SECRET_KEY: a key with the decision role
 defer b.Close(context.Background())
 p := resourceserver.PrincipalFrom(r.Context())
 err = b.Usage.FromToken(p).Track(ctx, billing.Event{TransactionID: id, EventType: "llm_completion"})
@@ -86,7 +191,7 @@ if err == nil && !res.Allowed && res.ActorLimitReached() != nil { /* an actor li
   the same id.
 - **Batching**: 500 events, 1 MiB or one second; `429` and `5xx` retried with the same ids.
 
-## 3. Who used, who pays
+## 4. Who used, who pays
 
 | Token | `actor` | `on_behalf_of` | `third_party_client_id` | `via` |
 | --- | --- | --- | --- | --- |
@@ -109,7 +214,7 @@ and `POST https://authz.{region}.pontive.com/v1/entitlements/consume` (or `/chec
 never verified and **never refuse usage**: a broken one is dropped with an `invalid_actor` warning.
 **A check or consume without `actor` checks no actor limit.**
 
-## 4. Usage by actor
+## 5. Usage by actor
 
 - `POST /v1/billing/usage/search` with `customer_id` (required), `meter`, `from`, `to`,
   `granularity`, `group_by` and `filters`. The reserved keys `actor_type`, `actor_id`,
@@ -120,7 +225,7 @@ never verified and **never refuse usage**: a broken one is dropped with an `inva
 - The end customer: `GET /v1/me/billing/usage?group_by=actor_id` with a `me` token.
 - The first four reserved keys also work in a meter's `group_keys` and an alert's `group_values`.
 
-## 5. Actor limits
+## 6. Actor limits
 
 | Field | Values |
 | --- | --- |
@@ -146,7 +251,7 @@ Each agent at 500 credits a month, warned at 80%, on the Pro package: edit the d
 (contracts on older versions keep theirs until migrated).
 
 ```ts
-const admin = new Pontive(); // a key with sys:billing:manage, not the usage_consume key
+const admin = new Pontive(); // a key with sys:billing:manage, not the decision key
 await admin.billing.packages.update("pro", {
   actor_limits: [
     { target: { type: "each", actor_type: "agent" }, measure: { feature: "ai_credits" }, allowance: "500", limit: "hard", warn_at: [80] },
@@ -175,13 +280,50 @@ A plan limit is never changed through `/v1/billing/actor-limits` (`409 actor_lim
 | `403 actor_limit_not_allowed` / `actor_limit_not_editable` | Customer layer off; another source's limit |
 | `422 actor_limit_target_invalid` / `actor_limit_measure_unsupported` | A target or measure the source cannot take |
 
+## 7. Price per installed agent
+
+A subscription in quantity mode **`agents`** bills per agent installed in the customer's organization,
+on it or on its resources, and its `max` caps installs. Read
+https://www.pontive.com/docs/guides/charge-per-agent.md,
+https://www.pontive.com/docs/reference/agents-quantity-mode.md and
+https://www.pontive.com/docs/reference/agent-limits.md.
+
+```ts
+import { agentsQuantity } from "@pontive/server/management";
+
+const agent = await admin.billing.products.create({ key: "agent", kind: "subscription", name: "Agent" });
+await admin.billing.packages.create({
+  key: "team", name: "Team", rate_card_id: "rc_…", // a card with a monthly rate for the agent product
+  subscriptions: [{ product_id: agent.id, quantity: agentsQuantity({ definer: "instance" }, { max: 10 }) }],
+}); // quantity: { mode: "agents", agents: { definer: "instance" }, max: "10" }
+```
+
+- **The filter** is `{ definer: "instance" | "organization" | "any", keys? }`. `keys`, at most 20 with
+  `instance` only, are agent **keys**, never `agt_` ids, so a package means the same agents in every
+  instance: give each instance agent a `key` (`create_agent`, `POST /v1/agents`). A package's `agents`
+  subscriptions never overlap (`422 package_invalid`): a keyless filter counts the agents no keyed one
+  names.
+- **The count moves itself** on each install, uninstall, suspension or resume, prorated by the
+  subscription's `proration`; `on_decrease: "none"` stops install-and-remove churn. `set_quantity` on it
+  is `422 edit_invalid`.
+- **The cap.** Each `max` is in the Customer's access as `agent_limits`, and billing writes it to the
+  organization as its `billing` installed-agent limits: an install past it is
+  `409 installed_agent_limit_reached` (`pontive-agents-and-delegation`).
+- **Credits per agent:** a grant with `per: "seat"` and `seats_from_product_id` the agents product.
+  The template's `ai_agents` add-on is that.
+- **Organization Customers only**; for an external Customer, mark one product `agents: true`. To charge
+  for agents that did something instead, a `unique_count` meter over `actor_id` filtered on
+  `actor_type` `agent`.
+
 ## Rules
 
-- The request path uses a `usage_consume` key; setup and admin code use another key. Neither in the
+- The request path uses a `decision` key; setup and admin code use another key. Neither in the
   browser or in source.
 - Pass the verified principal to `fromToken`, never a token string, and never fill `actor` from the
   request body: whoever holds the key asserts it.
 - Use your own stable `transactionId` per unit of usage (the request id), so retries never double-bill.
+- Import a rendered template with `mode: "create_only"`, a dry run first, and apply only after the user
+  has seen the plan; never edit the rendered document.
 - Cap agents with actor limits, not with your own counters: they are exact under concurrency and
   shared by every server.
 - Put commercial terms on the package or contract (`plan`); use manual limits for one Customer; let

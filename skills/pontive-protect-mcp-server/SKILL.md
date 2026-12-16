@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-mcp-server
-description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, and require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or with Envoy or agentgateway. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, or wants a human in the loop before a tool such as delete, pay or send runs.
+description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), and decide and charge each paid tool call in one request (the per-tool map, requireAndConsume or requireAndHold), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or with Envoy or agentgateway. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, wants a human in the loop before a tool such as delete, pay or send runs, or wants callers to pay per tool call.
 ---
 
 # Protect an MCP server with Pontive
@@ -263,6 +263,104 @@ dashboard's Apps page, or `make_default_app` (`POST /v1/apps/{app_id}/make-defau
 With no default app, a signed-out approver is told the instance has none. Pontive also emails the
 approvers, sends `approval_request.*` webhooks, and `list_approval_requests` shows every request
 and its outcome.
+
+## Paid tools: the per-tool map
+
+A paid tool asks two questions before it runs: may this caller do it, and is it paid for. Map each
+paid tool, beside its scopes, to **one decision**: the permission on an object, and what the call
+costs. A tool with a known price is consumed before it runs (`requireAndConsume`); one priced after it
+runs, such as a tool that calls a model, holds its worst case and settles what it used
+(`requireAndHold`). Read https://www.pontive.com/docs/guides/decide-a-paid-tool-call#routes-and-mcp-tools,
+then https://www.pontive.com/docs/reference/holds.md.
+
+The key is an instance secret key with the **`decision`** role (`sys:authz:check`,
+`sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
+`PONTIVE_SECRET_KEY` on the server only.
+
+TypeScript (`@pontive/server` 3.22.1+), on `withToolScopes`:
+
+```ts
+import { Pontive } from "@pontive/server";
+
+const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
+const server = withToolScopes(new McpServer({ name: "acme", version: "1.0.0" }), rs, {
+  decisions: pontive.decisions,
+  tools: {
+    pay_invoice: {
+      permission: "invoice_pay",
+      resource: (args) => ({ type: "invoice", id: String(args.id) }),
+      feature: "ai_credits", quantity: 12,
+    },
+    summarize: {
+      permission: "document_summarize",
+      resource: (args) => ({ type: "document", id: String(args.id) }),
+      lines: [{ feature: "llm_output_tokens", quantity: 4096 }],      // the worst case, held
+      usage: (result) => [{ feature: "llm_output_tokens", quantity: outputTokens(result) }], // yours: what it used
+    },
+  },
+});
+```
+
+Python (`pontive` 0.21.0+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
+decisions, and each paid tool takes the MCP `Context`:
+
+```python
+from pontive import ResourceRef
+from pontive.management import AsyncPontive
+from pontive.mcp import ToolDecision, ToolDecisions, report_usage
+
+client = AsyncPontive()   # PONTIVE_SECRET_KEY: a key with the decision role
+paid = ToolDecisions(client.decisions, {
+    "pay_invoice": ToolDecision(permission="invoice_pay",
+                                resource=lambda args: ResourceRef("invoice", args["invoice_id"]),
+                                feature="ai_credits", quantity=12),
+    "summarize": ToolDecision(permission="document_summarize",
+                              resource=lambda args: ResourceRef("document", args["doc_id"]),
+                              lines=[{"feature": "llm_output_tokens", "quantity": 4096, "estimated": True}]),
+})
+
+@server.tool()
+@paid
+async def summarize(doc_id: str, ctx: Context) -> str:
+    answer = await model(doc_id)
+    report_usage([{"feature": "llm_output_tokens", "quantity": answer.output_tokens}])   # settles the hold
+    return answer.text
+```
+
+Go (`pontive-go` v0.23.0+), receiving middleware mounted **after** `mcpsdk.ToolScopes`, with
+`d, err := decisions.New(decisions.Config{})`:
+
+```go
+server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map[string]mcpsdk.ToolDecision{
+	"summarize": {Hold: func(call *mcp.CallToolRequest) (decisions.HoldRequest, error) {
+		return decisions.HoldRequest{
+			Permission: "document_summarize", Resource: decisions.Resource{Type: "document", ID: docID(call)},
+			Lines: []decisions.Line{{Feature: "llm_output_tokens", Quantity: "4096"}},
+		}, nil
+	}},
+}))
+```
+
+`Consume` builds a `decisions.ConsumeRequest` for a known price. The tool reads the decision with
+`decisions.DecisionFrom(ctx)`, or the hold with `decisions.HoldFrom(ctx)`, and settles it with
+`Settle`. Both middlewares read the principal `mcpsdk.Bearer(rs)` puts in the SDK's `TokenInfo`
+(`mcpsdk.PrincipalFrom`): https://www.pontive.com/docs/go/mcp-server.md.
+
+- **Transaction ids.** Each call's is the MCP session id and the JSON-RPC id, stable across the
+  transport's retries. A **stateless** server (`sessionIdGenerator: undefined`, as in *Guard it*) or
+  stdio has neither: give each paid tool one from its arguments, the same on every retry of the call,
+  such as an idempotency key the tool takes (`transactionId` in TypeScript, `transaction_id` in Python,
+  the request's `TransactionID` in Go), or each call fails as a tool error, undecided.
+- **A refusal is a tool error** naming the reason, never the explanation:
+  `The tool "pay_invoice" was not run: limit reached for this agent (496 of 500 ai_credits).` An
+  approval the decision needs is asked by URL-mode elicitation where the client declared it.
+- **A hold left open** is released when the tool fails. When it succeeds without reporting usage,
+  TypeScript and Go settle the held lines; in Python, call `report_usage`, or the hold expires and is
+  charged at its held amounts.
+- **The decision always asks Pontive:** a permission in the token is no local pass, so a revoked
+  delegation stops an agent's next paid call. Tools not in the map make no decision.
+- **Tools that call OpenAI or Anthropic** can meter each model call with the metered client instead:
+  https://www.pontive.com/docs/guides/meter-llm-calls.md.
 
 ## Rules
 

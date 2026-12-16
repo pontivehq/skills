@@ -75,11 +75,11 @@ copilot plugin install pontive@pontive
 | `pontive-express` | Server-side sign-in and sessions in Express, plain Node, Hono, Workers, Bun or Deno |
 | `pontive-python` | Protect a FastAPI, Flask or Django API or an MCP server, sign users in with a server-side session, check permissions, with the `pontive` package |
 | `pontive-go` | Protect a Go API (net/http, chi, echo, gin) or MCP server, sign users in with a server-side session, check permissions, with `pontive-go` |
-| `pontive-protect-api` | Accept only Pontive access tokens issued for your API, in TypeScript, Python or Go |
-| `pontive-protect-mcp-server` | Make Pontive the authorization server of your MCP server, with per-tool scopes and a person's approval before destructive tools |
+| `pontive-protect-api` | Accept only Pontive access tokens issued for your API, in TypeScript, Python or Go, and decide and charge a paid route in one request |
+| `pontive-protect-mcp-server` | Make Pontive the authorization server of your MCP server, with per-tool scopes, a person's approval before destructive tools, and a decision that charges each paid tool call |
 | `pontive-organizations-and-roles` | Organizations, roles, permissions, `org_id`, the claims template and fine-grained checks; each B2C user's own organization, what a B2B sign-up creates, and the one-way upgrade from B2C to B2B |
-| `pontive-agents-and-delegation` | Agents with their own identity, installations, delegation and token exchange, and a person's approval before an agent acts (CIBA included), and their billed usage capped |
-| `pontive-billing` | Usage events, check and consume from a verified token (`fromToken`), usage per member and agent, and actor limits that cap an agent's or a member's spend |
+| `pontive-agents-and-delegation` | Agents with their own identity, installations, delegation and token exchange, a person's approval before an agent acts (CIBA included), their paid calls decided and capped, why one was refused (`explain_access`), and how many an organization may install |
+| `pontive-billing` | AI credits pricing from the `ai_credits_starter` catalog template, usage events, check and consume from a verified token (`fromToken`), usage per member and agent, pricing per installed agent, and actor limits that cap an agent's or a member's spend |
 | `pontive-supabase` | Supabase trusts Pontive tokens; row-level security on `org_id` |
 | `pontive-builder-previews` | Sign-in in Lovable, v0, Vercel, Replit, Bolt and CodeSandbox previews |
 | `pontive-migrate` | Move users, hashes, TOTP and organizations from Auth0, Clerk, Supabase, Firebase, Cognito or NextAuth |

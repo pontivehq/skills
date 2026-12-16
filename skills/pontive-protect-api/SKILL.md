@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-api
-description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive. For an MCP server use pontive-protect-mcp-server.
+description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection; and decide and charge a paid route in one request (requireAndConsume, requireAndHold). Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive, or to make a route's caller pay for it. For an MCP server use pontive-protect-mcp-server.
 ---
 
 # Protect an API with Pontive
@@ -96,6 +96,71 @@ http.ListenAndServe(":8080", rs.WellKnown(mux)) // resourceserver.PrincipalFrom(
 Both also take roles and permissions per route (`403 insufficient_permission` on a miss). Any other
 language: a JWT library against the instance's JWKS, making every check in the table; never skip the
 `typ`, `aud` or scope check.
+
+## 4. Paid routes: one decision
+
+A route that costs the caller something asks two questions: may this caller do it, and is it paid
+for. **`requireAndConsume`** asks both in one request, `POST /v1/decisions` on the authz host, by the
+token the route was called with (an agent's delegation and any approval rule included), and charges
+the call when it is allowed. A call priced only after it runs, such as an LLM call, uses
+**`requireAndHold`**: its worst case is held first, then settled with what it used. Read
+https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and for holds
+https://www.pontive.com/docs/reference/holds.md.
+
+The key is an instance secret key with the **`decision`** role (`sys:authz:check`,
+`sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
+`PONTIVE_SECRET_KEY` on the server only.
+
+Express (`@pontive/server` 3.22.1+), which verifies the token as `requireBearer` does:
+
+```ts
+import { Pontive } from "@pontive/server";
+import { requireAndConsume } from "@pontive/server/resource-server/express";
+
+const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
+
+app.post("/invoices/:id/pay", express.json(), requireAndConsume(rs, {
+  decisions: pontive.decisions,
+  permission: "invoice_pay",
+  resource: (req) => ({ type: "invoice", id: req.params.id }),
+  feature: "ai_credits", quantity: 12,
+  transactionId: (req) => req.get("Idempotency-Key"),
+  summary: (req) => `Pay invoice ${req.params.id}`, details: (req) => req.body,
+}), handler); // res.locals.decision
+```
+
+It answers each refusal itself: `403 insufficient_permission`, the `403` approval answer,
+`402 { error: { code: <reason>, limit } }`, `429 consume_busy`, `503` and
+`400 transaction_id_required`. `requireAndHold(rs, { …, lines })` settles what the handler puts in
+`res.locals.usage`, or the held lines on success, and releases on failure. In a Web-standard handler,
+call `pontive.decisions.requireAndConsume(principal, {...})` or `.requireAndHold(...)` and answer a
+throw with `decisionErrorResponse(err)`.
+
+Python (`pontive` 0.21.0+): `client.decisions.require_and_consume(principal, permission=...,
+resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...)` and `require_and_hold(...,
+lines=[...])`, or the FastAPI dependencies `require_and_consume(rs, client.decisions, ...)` and
+`require_and_hold(...)` from `pontive.fastapi`, which take an `AsyncPontive`'s decisions and read the
+`Idempotency-Key` header as the transaction id. Go (`pontive-go` v0.23.0+, package `decisions`):
+`d.RequireAndConsume(ctx, p, decisions.ConsumeRequest{...})` and `d.RequireAndHold`, or
+`d.ConsumeMiddleware(build)` and `d.HoldMiddleware(build)` behind `rs.RequireBearer()`, with
+`decisions.WriteError(w, err)` for a refusal.
+
+- **`transactionId` is required and yours:** one per call, the same on every retry, such as the
+  caller's `Idempotency-Key`. A retry replays the charge, never doubles it, and decides authorization
+  again.
+- **A refusal names its half:** `refused_by` `authorization` (`not_permitted`, with `refused_side` for
+  an agent acting for a user; `delegation_inactive`; `outside_organization`), `approval`, or
+  `entitlement` (a consume's reasons, `actor_limit_reached` included). Answer the coarse reason, never
+  an explanation.
+- **Calls to OpenAI or Anthropic** need no hand-written hold: the metered client holds and settles each
+  one at the HTTP transport. https://www.pontive.com/docs/guides/meter-llm-calls.md,
+  https://www.pontive.com/docs/python/meter-llm-calls.md,
+  https://www.pontive.com/docs/go/meter-llm-calls.md.
+- **Any other language:** `POST https://authz.{region}.pontive.com/v1/decisions` with the decision key
+  as bearer and `{ token, permission, resource: { type, id }, feature, quantity, transaction_id }`,
+  `token` being the access token the route was called with, or `mode: "hold"` with `lines`. A refusal
+  is a `200` with `allowed: false`; a body naming `actor` is `400 attribution_from_token`.
+- A free route needs only the permission check above.
 
 ## The caller
 

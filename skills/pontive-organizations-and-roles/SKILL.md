@@ -147,6 +147,8 @@ fallbacks and quoted literals:
 ```
 
 - A value that is exactly one expression keeps its type; a null drops the key.
+- `PATCH /v1/apps/{app_id}` merges the template claim by claim: a claim it names is added or
+  replaced, one it leaves out is kept, `null` removes one, and `"claims_template": null` clears it.
 - Reserved claims (`sub`, `org_id`, `roles`, `permissions`, `scope`, `aud`, …) cannot be set; over
   3,072 bytes rendered fails the issuance. `private_metadata` is never readable.
 - Preview without saving: `POST /v1/apps/{app_id}/claims-template/preview` with `user_id` and

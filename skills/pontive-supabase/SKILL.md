@@ -10,15 +10,17 @@ Read first, it has every policy and the caveats: https://www.pontive.com/docs/gu
 ## 1. Add `role: authenticated` to the app's access tokens
 
 Supabase picks the Postgres role from the `role` claim; Pontive tokens carry `roles` (an array) and
-no `role`, so without this every request runs as `anon`. Set the app's **access-token claims
-template** (dashboard: app → **Security** → *Access token claims*; API:
-`token_config.access_token.claims_template` on `PATCH /v1/apps/{app_id}`):
+no `role`, so without this every request runs as `anon`. Add it to the app's **access-token claims
+template**:
 
 ```json
 { "role": "authenticated" }
 ```
 
-Merge it into an existing template. Preview with `POST /v1/apps/{app_id}/claims-template/preview`.
+Dashboard: app → **Security** → *Access token claims*, beside any claims already there. API:
+`PATCH /v1/apps/{app_id}` with `{"token_config":{"access_token":{"claims_template":{"role":"authenticated"}}}}`,
+which adds the claim and keeps the template's others and the app's other token settings. Preview
+with `POST /v1/apps/{app_id}/claims-template/preview`.
 
 ## 2. Trust the issuer in Supabase
 

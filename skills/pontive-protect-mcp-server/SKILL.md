@@ -354,9 +354,10 @@ server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map
 - **A refusal is a tool error** naming the reason, never the explanation:
   `The tool "pay_invoice" was not run: limit reached for this agent (496 of 500 ai_credits).` An
   approval the decision needs is asked by URL-mode elicitation where the client declared it.
-- **A hold left open** is released when the tool fails. When it succeeds without reporting usage,
-  TypeScript and Go settle the held lines; in Python, call `report_usage`, or the hold expires and is
-  charged at its held amounts.
+- **A hold left open** is released when the tool raises or returns an error result. When it succeeds
+  without reporting usage, every SDK settles the held lines, the worst case, as it returns
+  (Python from `pontive` 0.21.1); report the actual usage, `report_usage` in Python, to be charged
+  only that.
 - **The decision always asks Pontive:** a permission in the token is no local pass, so a revoked
   delegation stops an agent's next paid call. Tools not in the map make no decision.
 - **Tools that call OpenAI or Anthropic** can meter each model call with the metered client instead:

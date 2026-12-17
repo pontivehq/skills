@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-api
-description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection; and decide and charge a paid route in one request (requireAndConsume, requireAndHold). Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive, or to make a route's caller pay for it. For an MCP server use pontive-protect-mcp-server.
+description: Protect an HTTP API so it accepts only Pontive access tokens issued for it - register the API, request tokens with `resource`, and verify them with Pontive's resource server in TypeScript (@pontive/server), Python (pontive) or Go (pontive-go), with any JWT library and the instance's JWKS, or by introspection; and decide and charge a paid route in one request (requireAndConsume, requireAndHold), or do it all at the gateway with Pontive Tollgate. Use when the user wants to secure, authenticate or authorize requests to their own backend or REST API with Pontive, or to make a route's caller pay for it. For an MCP server use pontive-protect-mcp-server.
 ---
 
 # Protect an API with Pontive
@@ -181,6 +181,25 @@ the call from the pattern the request matched, with `decisions.WriteError(w, err
   {...}, "query": {...} } }`. A refusal is a `200` with `allowed: false`; a body naming `actor` is
   `400 attribution_from_token`; a token whose `aud` lacks `audience` is `400 invalid_token`.
 - A free route needs only the permission check above.
+
+## At the gateway instead: Pontive Tollgate
+
+When the API sits behind Envoy, Istio or agentgateway and should carry no SDK, such as a service in
+another language, one you cannot change, or several services under one policy, run **Pontive
+Tollgate** beside the gateway instead. It is Pontive's `ext_authz` gRPC server: it verifies each token
+for the API, matches the route by method and path template, and asks Pontive about the routes you map
+in `tollgate.yaml`, in CEL: a `permission` is checked on every call, and a `feature` is decided and
+charged in one decision, as `requireAndConsume`, with the `Idempotency-Key` header as the transaction
+id. Refusals are the SDKs' answers; an allow tells the upstream who called in `x-pontive-*` headers,
+the client's own stripped. Read https://www.pontive.com/docs/guides/authorize-calls-at-your-gateway.md.
+
+- **The image,** pinned by digest: 0.1.2 is
+  `ghcr.io/pontivehq/tollgate@sha256:3b40a73743d59dd92df61b51166254e46edef88ccc03fe721f92275d1d2602e6`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
+- **The gateway** sends Tollgate every request over gRPC, fails closed and waits 3 s; turn on its path
+  normalization, so the upstream sees the route Tollgate matched.
+- **Keep the SDK** for a route priced after it runs (`requireAndHold`: Tollgate sees only the request
+  and refuses `lines`), and behind a gateway without Envoy's `ext_authz`, such as Kong, Tyk, Traefik
+  or NGINX.
 
 ## The caller
 

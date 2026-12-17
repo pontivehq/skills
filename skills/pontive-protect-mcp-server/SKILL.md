@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-mcp-server
-description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), and decide and charge each paid tool call in one request (the per-tool map, requireAndConsume or requireAndHold), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or with Envoy or agentgateway. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, wants a human in the loop before a tool such as delete, pay or send runs, or wants callers to pay per tool call.
+description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), and decide and charge each paid tool call in one request (the per-tool map, requireAndConsume or requireAndHold), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or at the gateway with Envoy, agentgateway or Pontive Tollgate. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, wants a human in the loop before a tool such as delete, pay or send runs, or wants callers to pay per tool call.
 ---
 
 # Protect an MCP server with Pontive
@@ -9,7 +9,8 @@ Read first: https://www.pontive.com/docs/sdk/mcp-server.md (TypeScript). Python,
 Python SDK: https://www.pontive.com/docs/python/mcp-server.md. Go, with the official Go MCP SDK:
 https://www.pontive.com/docs/go/mcp-server.md. Any other language, at a gateway:
 https://www.pontive.com/docs/sdk/mcp-server-envoy.md and
-https://www.pontive.com/docs/sdk/mcp-server-agentgateway.md. Token basics:
+https://www.pontive.com/docs/sdk/mcp-server-agentgateway.md; with no SDK in the server, Pontive
+Tollgate at the gateway: https://www.pontive.com/docs/guides/authorize-calls-at-your-gateway.md. Token basics:
 https://www.pontive.com/docs/guides/protect-an-api.md
 
 ## 1. Register the server as an API
@@ -380,6 +381,25 @@ server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map
   delegation stops an agent's next paid call. Tools not in the map make no decision.
 - **Tools that call OpenAI or Anthropic** can meter each model call with the metered client instead:
   https://www.pontive.com/docs/guides/meter-llm-calls.md.
+
+## At the gateway instead: Pontive Tollgate
+
+When the MCP server sits behind Envoy, Istio or agentgateway and should carry no SDK, such as a server
+in another language, one you cannot change, or several servers under one policy, run **Pontive
+Tollgate** beside the gateway instead. It is Pontive's `ext_authz` gRPC server: it verifies each token,
+holds every tool call to the scopes that list the tool and to the approval gate, and decides and charges
+the tools you map in `tollgate.yaml`, in CEL, with the SDKs' words and the same `200` tool errors. Read
+https://www.pontive.com/docs/guides/authorize-calls-at-your-gateway.md.
+
+- **The image,** pinned by digest: 0.1.2 is
+  `ghcr.io/pontivehq/tollgate@sha256:3b40a73743d59dd92df61b51166254e46edef88ccc03fe721f92275d1d2602e6`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
+- **The gateway** sends the MCP body, up to 1 MiB, over gRPC, fails closed and waits 3 s. On
+  agentgateway, set Tollgate's `-decision-timeout` to the policy's `requestTimeout`, and leave the
+  `extAuthz` cache unset: a cached allow is a paid call Pontive never decided.
+- **Keep the SDK** for a tool priced after it runs (`requireAndHold`: Tollgate sees only the request
+  and refuses `lines`), for approvals asked by elicitation (Tollgate answers with a tool error naming
+  the approval page), to hide tools from `tools/list`, and behind a gateway without Envoy's
+  `ext_authz`, such as Kong, Tyk, Traefik or NGINX.
 
 ## Rules
 

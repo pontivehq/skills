@@ -27,12 +27,14 @@ The Pontive MCP server's billing tools are the catalog template ones, `list_cata
 ## 1. The keys
 
 The request path uses an instance secret key with the **`decision`** role: `sys:authz:check`,
-`sys:billing:check`, `sys:meter:ingest` and `instance:read`, nothing else. The dashboard calls it
+`sys:billing:check`, `sys:meter:ingest`, `sys:api:read` and `instance:read`, nothing else. The dashboard calls it
 **Decision**; the platform API takes `"role": "decision"`. It sends usage and consumes through
 `fromToken`, decides a paid call in one request (`requireAndConsume`, `requireAndHold`:
 https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and the `pontive-protect-api` and
 `pontive-protect-mcp-server` skills) and meters LLM calls
-(https://www.pontive.com/docs/guides/meter-llm-calls.md). It never holds `sys:authz:explain`. Read it
+(https://www.pontive.com/docs/guides/meter-llm-calls.md). With `sys:api:read` it reads the registered APIs
+and their scopes, so a resource server that reads its scopes needs no second key. It never holds
+`sys:authz:explain`. Read it
 from `PONTIVE_SECRET_KEY`; never hard-code it, never send it to a browser. A `usage_ingest` key only
 sends events for a Customer you name.
 Writing packages, contracts, limits and the catalog needs `sys:billing:manage`, which the `admin` role
@@ -272,6 +274,10 @@ if err == nil && !res.Allowed && res.ActorLimitReached() != nil { /* an actor li
 - **Consume is idempotent** on its transaction id. A `429 consume_busy` is retried by the SDKs after
   `Retry-After`; `ConsumeBusyError` / `management.ErrConsumeBusy` after the retries: retry later with
   the same id.
+- **A replay is bounded.** A repeat of a recorded transaction id is answered within 24 hours of the
+  first consume and at most 3 times, then `422 idempotency_key_exhausted`; one from another Customer
+  or attribution is `422 idempotency_key_reused`. A decision also binds the id to its call, so a replay
+  for another call is `idempotency_key_reused` (`pontive-protect-api`).
 - **Batching**: 500 events, 1 MiB or one second; `429` and `5xx` retried with the same ids.
 
 ## 4. Who used, who pays

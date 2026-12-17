@@ -108,10 +108,10 @@ https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and for holds
 https://www.pontive.com/docs/reference/holds.md.
 
 The key is an instance secret key with the **`decision`** role (`sys:authz:check`,
-`sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
-`PONTIVE_SECRET_KEY` on the server only.
+`sys:billing:check`, `sys:meter:ingest`, `sys:api:read`, `instance:read`; dashboard role
+**Decision**), in `PONTIVE_SECRET_KEY` on the server only.
 
-Express (`@pontive/server` 1.33.0+), which verifies the token as `requireBearer` does:
+Express (`@pontive/server` 1.33.5+), which verifies the token as `requireBearer` does:
 
 ```ts
 import { Pontive } from "@pontive/server";
@@ -129,12 +129,17 @@ app.post("/invoices/:id/pay", express.json(), requireAndConsume(rs, {
 }), handler); // res.locals.decision
 ```
 
+It names the route's call for you, the method and the route path it matched as a template,
+`POST /invoices/{id}/pay`, with its path parameters and query. To bind the body too, pass
+`call: (req) => { const c = requestCall(req); return { name: c.name, arguments: { ...(c.arguments as object), body: req.body } }; }`.
 It answers each refusal itself: `403 insufficient_permission`, the `403` approval answer,
-`402 { error: { code: <reason>, limit } }`, `429 consume_busy`, `503` and
-`400 transaction_id_required`. `requireAndHold(rs, { …, lines })` settles what the handler puts in
+`402 { error: { code: <reason>, limit } }`, `429 consume_busy`, `503`,
+`400 transaction_id_required` and `422 idempotency_key_reused` or `idempotency_key_exhausted`.
+`requireAndHold(rs, { …, lines })` settles what the handler puts in
 `res.locals.usage`, or the held lines on success, and releases on failure. In a Web-standard handler,
-call `pontive.decisions.requireAndConsume(principal, {...})` or `.requireAndHold(...)` and answer a
-throw with `decisionErrorResponse(err)`.
+call `pontive.decisions.requireAndConsume(principal, {...})` or `.requireAndHold(...)`, naming the
+`call` (`{ name: "POST /invoices/{id}/pay", arguments: { id } }`; required), and answer a throw with
+`decisionErrorResponse(err)`.
 
 Python (`pontive` 0.21.0+): `client.decisions.require_and_consume(principal, permission=...,
 resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...)` and `require_and_hold(...,
@@ -143,14 +148,20 @@ lines=[...])`, or the FastAPI dependencies `require_and_consume(rs, client.decis
 `Idempotency-Key` header as the transaction id. A held FastAPI route sets `request.state.usage`; from
 `pontive` 0.21.1 one that sets none is settled at the held lines on success and released when it raises
 or answers 400 or more, as in Express, with `add_resource_server` recording the status.
-Go (`pontive-go` v0.23.0+, package `decisions`):
-`d.RequireAndConsume(ctx, p, decisions.ConsumeRequest{...})` and `d.RequireAndHold`, or
-`d.ConsumeMiddleware(build)` and `d.HoldMiddleware(build)` behind `rs.RequireBearer()`, with
-`decisions.WriteError(w, err)` for a refusal.
+Go (`pontive-go` v0.23.5+, package `decisions`):
+`d.RequireAndConsume(ctx, p, decisions.ConsumeRequest{...})` and `d.RequireAndHold`, each with its
+`Call: decisions.Call{Name, Arguments}` (`decisions.RouteCall(r)` gives a `ServeMux` route's), or
+`d.ConsumeMiddleware(build)` and `d.HoldMiddleware(build)` behind `rs.RequireBearer()`, which name
+the call from the pattern the request matched, with `decisions.WriteError(w, err)` for a refusal.
 
 - **`transactionId` is required and yours:** one per call, the same on every retry, such as the
   caller's `Idempotency-Key`. A retry replays the charge, never doubles it, and decides authorization
   again.
+- **A replay is the same call, soon, and rarely.** Every decision sends its call's digest as
+  `call_digest`. A replay of the transaction id for another call, such as the same key on another
+  invoice, is `422 idempotency_key_reused`; one more than 3 times, or 24 hours after the first, is
+  `422 idempotency_key_exhausted`. Nothing is charged and the route must not run: the caller sends
+  the call again with a new key.
 - **A refusal names its half:** `refused_by` `authorization` (`not_permitted`, with `refused_side` for
   an agent acting for a user; `delegation_inactive`; `outside_organization`), `approval`, or
   `entitlement` (a consume's reasons, `actor_limit_reached` included). Answer the coarse reason, never
@@ -160,16 +171,21 @@ Go (`pontive-go` v0.23.0+, package `decisions`):
   https://www.pontive.com/docs/python/meter-llm-calls.md,
   https://www.pontive.com/docs/go/meter-llm-calls.md.
 - **Any other language:** `POST https://authz.{region}.pontive.com/v1/decisions` with the decision key
-  as bearer and `{ token, permission, resource: { type, id }, feature, quantity, transaction_id }`,
-  `token` being the access token the route was called with, or `mode: "hold"` with `lines`. A refusal
-  is a `200` with `allowed: false`; a body naming `actor` is `400 attribution_from_token`.
+  as bearer and `{ token, audience, permission, resource: { type, id }, feature, quantity,
+  transaction_id, call_digest }`, `token` being the access token the route was called with and
+  `audience` the API's identifier, or `mode: "hold"` with `lines`. `call_digest` is `sha256:` and the
+  hex SHA-256 of the RFC 8785 JSON of `{ "call": "POST /invoices/{id}/pay", "arguments": { "path":
+  {...}, "query": {...} } }`. A refusal is a `200` with `allowed: false`; a body naming `actor` is
+  `400 attribution_from_token`; a token whose `aud` lacks `audience` is `400 invalid_token`.
 - A free route needs only the permission check above.
 
 ## The caller
 
 `Principal`: `sub` (`user_…`, `sa_…` or `agt_…`), `kind`, `clientId`, `orgId`, `roles`,
 `permissions`, `scopes`, `isDelegated`, `actor` (`snake_case` in Python, `Sub`, `OrgID`, … in Go). Token claims: `org_id`, `roles`, `permissions`,
-`scope`, `instance`, `client_id`, and `act` on delegated tokens.
+`scope`, `instance`, `client_id`, and `act` on delegated tokens. In TypeScript and Go, `audience`
+(`Audience`) is the API the token was verified for; every check by token and every decision sends
+it, so Pontive refuses a token minted for another API of the instance as `invalid_token`.
 
 ## Rules
 

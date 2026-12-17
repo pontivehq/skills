@@ -219,7 +219,7 @@ listen for `approval_request.approved` (webhooks) instead of polling.
 ## 6. An agent's paid call: the decision, and capping its spend
 
 A resource server that bills uses a secret key with the **`decision`** role: `sys:authz:check`,
-`sys:billing:check`, `sys:meter:ingest` and `instance:read`. A paid call is **decided in one request**,
+`sys:billing:check`, `sys:meter:ingest`, `sys:api:read` and `instance:read`. A paid call is **decided in one request**,
 `POST https://authz.{region}.pontive.com/v1/decisions`: may the caller do it, by the token it called
 with, and is it paid for. Allowed, it is charged; a call priced after it runs holds its worst case
 (`requireAndHold`) and settles what it used.
@@ -228,13 +228,19 @@ with, and is it paid for. Allowed, it is charged; a call priced after it runs ho
 const d = await pontive.decisions.requireAndConsume(principal, {
   permission: "invoice_pay", resource: { type: "invoice", id },
   feature: "ai_credits", quantity: 12, transactionId: requestId, // one per call, the same on each retry
+  call: { name: "POST /invoices/{id}/pay", arguments: { id } }, // what a replay must repeat
 }); // a refusal throws AuthorizationRefusedError, an approval error, or EntitlementRefusedError
 ```
 
 Python `client.decisions.require_and_consume(principal, permission=..., resource=ResourceRef(...),
 feature=..., quantity=12, transaction_id=...)`; Go `d.RequireAndConsume(ctx, p,
-decisions.ConsumeRequest{...})` from `github.com/pontivehq/pontive-go/decisions`. A refusal names
-its half and one reason:
+decisions.ConsumeRequest{..., Call: decisions.Call{Name: ..., Arguments: ...}})` from
+`github.com/pontivehq/pontive-go/decisions`. Every decision names its **call**, a tool's name and
+arguments or a route's method and path template with its details, and sends its digest as
+`call_digest`: a replay of the transaction id must be the same call, within 24 hours and at most 3
+times, else `422 idempotency_key_reused` or `idempotency_key_exhausted`, and the call must not run.
+The SDKs also send the API the token was verified for as `audience`, so a token minted for another
+API is refused. A refusal names its half and one reason:
 
 | `refused_by` | `reason` |
 | --- | --- |

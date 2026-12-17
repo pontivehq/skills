@@ -275,13 +275,15 @@ runs, such as a tool that calls a model, holds its worst case and settles what i
 then https://www.pontive.com/docs/reference/holds.md.
 
 The key is an instance secret key with the **`decision`** role (`sys:authz:check`,
-`sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
-`PONTIVE_SECRET_KEY` on the server only.
+`sys:billing:check`, `sys:meter:ingest`, `sys:api:read`, `instance:read`; dashboard role
+**Decision**), in `PONTIVE_SECRET_KEY` on the server only.
 
-TypeScript (`@pontive/server` 1.33.0+), on `withToolScopes`:
+TypeScript (`@pontive/server` 1.33.5+), on `withToolScopes`, which must wrap the server before any
+tool is registered:
 
 ```ts
 import { Pontive } from "@pontive/server";
+import { z } from "zod";
 
 const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
 const server = withToolScopes(new McpServer({ name: "acme", version: "1.0.0" }), rs, {
@@ -300,6 +302,10 @@ const server = withToolScopes(new McpServer({ name: "acme", version: "1.0.0" }),
     },
   },
 });
+server.registerTool("pay_invoice", {
+  description: "Pay an invoice",
+  inputSchema: { id: z.string(), idempotency_key: z.string().optional().describe("Repeat it to retry this call without paying twice") },
+}, payInvoice);
 ```
 
 Python (`pontive` 0.21.0+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
@@ -328,7 +334,7 @@ async def summarize(doc_id: str, ctx: Context) -> str:
     return answer.text
 ```
 
-Go (`pontive-go` v0.23.0+), receiving middleware mounted **after** `mcpsdk.ToolScopes`, with
+Go (`pontive-go` v0.23.5+), receiving middleware mounted **after** `mcpsdk.ToolScopes`, with
 `d, err := decisions.New(decisions.Config{})`:
 
 ```go
@@ -342,16 +348,27 @@ server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map
 }))
 ```
 
-`Consume` builds a `decisions.ConsumeRequest` for a known price. The tool reads the decision with
+`Consume` builds a `decisions.ConsumeRequest` for a known price. Leave its `Call` and
+`TransactionID` empty: the middleware fills them from the tool call. The tool reads the decision with
 `decisions.DecisionFrom(ctx)`, or the hold with `decisions.HoldFrom(ctx)`, and settles it with
 `Settle`. Both middlewares read the principal `mcpsdk.Bearer(rs)` puts in the SDK's `TokenInfo`
 (`mcpsdk.PrincipalFrom`): https://www.pontive.com/docs/go/mcp-server.md.
 
-- **Transaction ids.** Each call's is the MCP session id and the JSON-RPC id, stable across the
-  transport's retries. A **stateless** server (`sessionIdGenerator: undefined`, as in *Guard it*) or
-  stdio has neither: give each paid tool one from its arguments, the same on every retry of the call,
-  such as an idempotency key the tool takes (`transactionId` in TypeScript, `transaction_id` in Python,
-  the request's `TransactionID` in Go), or each call fails as a tool error, undecided.
+- **Give every paid tool an `idempotency_key` argument,** an optional string, so a client that lost
+  an answer can repeat the call without paying twice: `idempotency_key: z.string().optional()` in
+  TypeScript, an `IdempotencyKey string` field tagged `json:"idempotency_key,omitempty"` on the Go
+  tool's input. TypeScript and Go read it as the transaction id by default.
+- **Transaction ids,** in TypeScript and Go in this order: the map's (`transactionId` in TypeScript,
+  the request's `TransactionID` in Go); else the call's `idempotency_key` argument, when it is a
+  string that is not empty; else the MCP session id and the JSON-RPC id, stable across the
+  transport's retries. A **stateless** server (`sessionIdGenerator: undefined`, as in *Guard it*, and
+  every MCP 2026-07-28 server) or stdio has no session: there a call with neither is not run, and the
+  tool error asks for an `idempotency_key` (`transaction_id_required`). In Python, a stateless server
+  maps `transaction_id` per tool from its arguments, the same on every retry of the call.
+- **A replay is the same call.** The decision sends the tool's name and its arguments as sent, the
+  `idempotency_key` among them, as `call_digest`. A key repeated with other arguments is
+  `idempotency_key_reused`; one replayed more than 3 times, or 24 hours after the first call, is
+  `idempotency_key_exhausted`. Both are tool errors saying the call was not run and needs a new key.
 - **A refusal is a tool error** naming the reason, never the explanation:
   `The tool "pay_invoice" was not run: limit reached for this agent (496 of 500 ai_credits).` An
   approval the decision needs is asked by URL-mode elicitation where the client declared it.

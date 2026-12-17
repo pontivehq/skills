@@ -141,11 +141,14 @@ call `pontive.decisions.requireAndConsume(principal, {...})` or `.requireAndHold
 `call` (`{ name: "POST /invoices/{id}/pay", arguments: { id } }`; required), and answer a throw with
 `decisionErrorResponse(err)`.
 
-Python (`pontive` 0.21.0+): `client.decisions.require_and_consume(principal, permission=...,
-resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...)` and `require_and_hold(...,
-lines=[...])`, or the FastAPI dependencies `require_and_consume(rs, client.decisions, ...)` and
-`require_and_hold(...)` from `pontive.fastapi`, which take an `AsyncPontive`'s decisions and read the
-`Idempotency-Key` header as the transaction id. A held FastAPI route sets `request.state.usage`; from
+Python (`pontive` 0.21.5+): `client.decisions.require_and_consume(principal, permission=...,
+resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...,
+call=DecisionCall("POST /invoices/{id}/pay", {"id": invoice_id}))` and `require_and_hold(...,
+lines=[...], call=...)`, `DecisionCall` from `pontive.management`, or the FastAPI dependencies
+`require_and_consume(rs, client.decisions, ...)` and `require_and_hold(...)` from `pontive.fastapi`,
+which take an `AsyncPontive`'s decisions, read the `Idempotency-Key` header as the transaction id and
+name the route's call, `route_call(request)`; `call_arguments=` puts your own arguments, such as the
+body, in place of the path parameters and query. A held FastAPI route sets `request.state.usage`; from
 `pontive` 0.21.1 one that sets none is settled at the held lines on success and released when it raises
 or answers 400 or more, as in Express, with `add_resource_server` recording the status.
 Go (`pontive-go` v0.23.5+, package `decisions`):
@@ -182,10 +185,10 @@ the call from the pattern the request matched, with `decisions.WriteError(w, err
 ## The caller
 
 `Principal`: `sub` (`user_…`, `sa_…` or `agt_…`), `kind`, `clientId`, `orgId`, `roles`,
-`permissions`, `scopes`, `isDelegated`, `actor` (`snake_case` in Python, `Sub`, `OrgID`, … in Go). Token claims: `org_id`, `roles`, `permissions`,
-`scope`, `instance`, `client_id`, and `act` on delegated tokens. In TypeScript and Go, `audience`
-(`Audience`) is the API the token was verified for; every check by token and every decision sends
-it, so Pontive refuses a token minted for another API of the instance as `invalid_token`.
+`permissions`, `scopes`, `isDelegated`, `actor`, `audience` (`snake_case` in Python, `Sub`, `OrgID`, … in Go). Token claims: `org_id`, `roles`, `permissions`,
+`scope`, `instance`, `client_id`, and `act` on delegated tokens. `audience` is the API the token was
+verified for; every check by token and every decision sends it, so Pontive refuses a token minted
+for another API of the instance as `invalid_token`.
 
 ## Rules
 

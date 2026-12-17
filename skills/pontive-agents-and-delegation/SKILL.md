@@ -233,7 +233,7 @@ const d = await pontive.decisions.requireAndConsume(principal, {
 ```
 
 Python `client.decisions.require_and_consume(principal, permission=..., resource=ResourceRef(...),
-feature=..., quantity=12, transaction_id=...)`; Go `d.RequireAndConsume(ctx, p,
+feature=..., quantity=12, transaction_id=..., call=DecisionCall(...))`; Go `d.RequireAndConsume(ctx, p,
 decisions.ConsumeRequest{..., Call: decisions.Call{Name: ..., Arguments: ...}})` from
 `github.com/pontivehq/pontive-go/decisions`. Every decision names its **call**, a tool's name and
 arguments or a route's method and path template with its details, and sends its digest as

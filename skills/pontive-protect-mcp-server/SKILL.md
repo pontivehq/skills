@@ -308,8 +308,8 @@ server.registerTool("pay_invoice", {
 }, payInvoice);
 ```
 
-Python (`pontive` 0.21.0+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
-decisions, and each paid tool takes the MCP `Context`:
+Python (`pontive` 0.21.5+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
+decisions, and each paid tool takes the MCP `Context` and an `idempotency_key`:
 
 ```python
 from pontive import ResourceRef
@@ -328,7 +328,7 @@ paid = ToolDecisions(client.decisions, {
 
 @server.tool()
 @paid
-async def summarize(doc_id: str, ctx: Context) -> str:
+async def summarize(doc_id: str, ctx: Context, idempotency_key: str | None = None) -> str:
     answer = await model(doc_id)
     report_usage([{"feature": "llm_output_tokens", "quantity": answer.output_tokens}])   # settles the hold
     return answer.text
@@ -356,15 +356,15 @@ server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map
 
 - **Give every paid tool an `idempotency_key` argument,** an optional string, so a client that lost
   an answer can repeat the call without paying twice: `idempotency_key: z.string().optional()` in
-  TypeScript, an `IdempotencyKey string` field tagged `json:"idempotency_key,omitempty"` on the Go
-  tool's input. TypeScript and Go read it as the transaction id by default.
-- **Transaction ids,** in TypeScript and Go in this order: the map's (`transactionId` in TypeScript,
-  the request's `TransactionID` in Go); else the call's `idempotency_key` argument, when it is a
-  string that is not empty; else the MCP session id and the JSON-RPC id, stable across the
+  TypeScript, `idempotency_key: str | None = None` in Python, an `IdempotencyKey string` field tagged
+  `json:"idempotency_key,omitempty"` on the Go tool's input. The SDKs read it as the transaction id by
+  default.
+- **Transaction ids,** in this order: the map's (`transactionId` in TypeScript, `transaction_id` in
+  Python, the request's `TransactionID` in Go); else the call's `idempotency_key` argument, when it is
+  a string that is not empty; else the MCP session id and the JSON-RPC id, stable across the
   transport's retries. A **stateless** server (`sessionIdGenerator: undefined`, as in *Guard it*, and
   every MCP 2026-07-28 server) or stdio has no session: there a call with neither is not run, and the
-  tool error asks for an `idempotency_key` (`transaction_id_required`). In Python, a stateless server
-  maps `transaction_id` per tool from its arguments, the same on every retry of the call.
+  tool error asks for an `idempotency_key` (`transaction_id_required`).
 - **A replay is the same call.** The decision sends the tool's name and its arguments as sent, the
   `idempotency_key` among them, as `call_digest`. A key repeated with other arguments is
   `idempotency_key_reused`; one replayed more than 3 times, or 24 hours after the first call, is

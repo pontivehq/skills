@@ -193,8 +193,8 @@ charged in one decision, as `requireAndConsume`, with the `Idempotency-Key` head
 id. Refusals are the SDKs' answers; an allow tells the upstream who called in `x-pontive-*` headers,
 the client's own stripped. Read https://www.pontive.com/docs/guides/authorize-calls-at-your-gateway.md.
 
-- **The image,** pinned by digest: 0.1.2 is
-  `ghcr.io/pontivehq/tollgate@sha256:3b40a73743d59dd92df61b51166254e46edef88ccc03fe721f92275d1d2602e6`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
+- **The image,** pinned by digest: 0.1.3 is
+  `ghcr.io/pontivehq/tollgate@sha256:1732451f133b85a06420c43a363aac273460f3a025d756194783e966d05016cb`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
 - **The gateway** sends Tollgate every request over gRPC, fails closed and waits 3 s; turn on its path
   normalization, so the upstream sees the route Tollgate matched.
 - **Keep the SDK** for a route priced after it runs (`requireAndHold`: Tollgate sees only the request

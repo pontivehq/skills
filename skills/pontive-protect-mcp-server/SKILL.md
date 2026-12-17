@@ -391,8 +391,8 @@ holds every tool call to the scopes that list the tool and to the approval gate,
 the tools you map in `tollgate.yaml`, in CEL, with the SDKs' words and the same `200` tool errors. Read
 https://www.pontive.com/docs/guides/authorize-calls-at-your-gateway.md.
 
-- **The image,** pinned by digest: 0.1.2 is
-  `ghcr.io/pontivehq/tollgate@sha256:3b40a73743d59dd92df61b51166254e46edef88ccc03fe721f92275d1d2602e6`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
+- **The image,** pinned by digest: 0.1.3 is
+  `ghcr.io/pontivehq/tollgate@sha256:1732451f133b85a06420c43a363aac273460f3a025d756194783e966d05016cb`. It takes the same `decision` key, in `PONTIVE_SECRET_KEY`.
 - **The gateway** sends the MCP body, up to 1 MiB, over gRPC, fails closed and waits 3 s. On
   agentgateway, set Tollgate's `-decision-timeout` to the policy's `requestTimeout`, and leave the
   `extAuthz` cache unset: a cached allow is a paid call Pontive never decided.

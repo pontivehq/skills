@@ -91,8 +91,8 @@ Sources*, or `PATCH /authn/migration-sources/{id}` with `sys:migration:manage`.
 
 - **Mode.** `imported_users`, the default and the one to recommend: only users imported through the
   source with no password or hash, `password_status: pending_migration`. `all_users` also asks for
-  an identifier no Pontive user has and creates the user from the answer; opt-in, one source per
-  instance, limited to 5 failed checks per identifier and 20 per IP per 15 minutes, leaks by timing
+  a login ID no Pontive user has and creates the user from the answer; opt-in, one source per
+  instance, limited to 5 failed checks per login ID and 20 per IP per 15 minutes, leaks by timing
   whether an address is in Pontive, and a compromised verifier could create accounts. Recommend it
   only when profiles cannot be exported first.
 - **Verifier.** `cognito`: `region`, `user_pool_id`, `client_id`, `client_secret`; an app client for
@@ -102,7 +102,7 @@ Sources*, or `PATCH /authn/migration-sources/{id}` with `sys:migration:manage`.
   IP Header** on, which validate cannot detect, so tell the user to check it. `http`: `url`, https and
   a hostname; for Okta, WorkOS, Stytch or the app's own database.
 - **HTTP verifier contract.** Pontive POSTs `{ type: "password.verify", id, instance_id,
-  migration_source_id, identifier: { type, value }, legacy_subject?, password, ip_address,
+  migration_source_id, login_id: { type, value }, legacy_subject?, password, ip_address,
   user_agent }` signed with Standard Webhooks headers under the source's `whsec_` secret. The endpoint
   verifies with a Standard Webhooks library and answers `200 { result: "valid" | "invalid" |
   "unknown_user", mfa_required?, user: { legacy_subject, … } }`; `user.legacy_subject` must equal the

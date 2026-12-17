@@ -1,6 +1,6 @@
 ---
 name: pontive-billing
-description: Bill metered usage to the caller's Customer with Pontive, price AI with prepaid credits, and cap what each member, agent or third-party client uses - set up AI credits pricing from the ai_credits_starter catalog template (render, a create_only dry run, then the import), send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a decision secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, price a plan per installed agent, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, sets up AI credits pricing, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
+description: Bill metered usage to the caller's Customer with Pontive, price AI with prepaid credits, and cap what each member, agent or third-party client uses - set up AI credits pricing from the ai_credits_starter catalog template (by reference: a dry run, then the apply), send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a decision secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, price a plan per installed agent, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, sets up AI credits pricing, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
 ---
 
 # Usage, AI credits, entitlements and actor limits in Pontive
@@ -21,7 +21,8 @@ https://www.pontive.com/docs/api-reference/management/billing-usage.md,
 https://www.pontive.com/docs/api-reference/authz/billing-entitlements.md
 
 The Pontive MCP server's billing tools are the catalog template ones, `list_catalog_templates`,
-`render_catalog_template` and `import_catalog` (section 2); for everything else use the SDKs or the API.
+`get_catalog_template_version`, `list_catalog_template_imports`, `render_catalog_template` and
+`import_catalog` (section 2); for everything else use the SDKs or the API.
 
 ## 1. The keys
 
@@ -35,8 +36,8 @@ https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md, and the `pontive
 from `PONTIVE_SECRET_KEY`; never hard-code it, never send it to a browser. A `usage_ingest` key only
 sends events for a Customer you name.
 Writing packages, contracts, limits and the catalog needs `sys:billing:manage`, which the `admin` role
-holds: a different key, used by setup scripts or your backend, never by the request path. Listing and
-rendering catalog templates need only `sys:billing:read`.
+holds: a different key, used by setup scripts or your backend, never by the request path. Listing,
+reading and rendering catalog templates, and reading their imports, need only `sys:billing:read`.
 
 ## 2. Set up AI credits pricing
 
@@ -44,8 +45,10 @@ The **`ai_credits_starter`** catalog template builds a credits product in one im
 pricing unit, the `llm_call` event type, four token meters (`llm_input_tokens`,
 `llm_cached_input_tokens`, `llm_cache_write_tokens`, `llm_output_tokens`) priced per model from the
 providers' list prices, `llm_calls`, the `ai_requests` and `premium_models` features, a 1,000-credit
-pack, the `ai_free` and `ai_pro` packages and the `ai_agents` add-on. Billing **renders** it with your
-parameters into an ordinary `billing-catalog/v1` document, and you **import** that with
+pack, the `ai_free` and `ai_pro` packages and the `ai_agents` add-on. **Import it by reference:** send
+the import `template: { key, version, parameters }`, and billing renders the template with your
+parameters into an ordinary `billing-catalog/v1` document and imports that, so the document, about
+62 KB of per-model prices, never passes through your code or your context. The first import uses
 `mode: "create_only"`, which only adds: an object your catalog already has with a difference is a
 conflict, never a change. It has no catalog rules; those stay yours.
 
@@ -59,10 +62,11 @@ conflict, never a change. It has no catalog rules; those stay yours.
 | `seat_price`, `seat_credits` | `20` and `1000`: a seat a month on `ai_pro`, and the credits it grants |
 | `agent_price`, `agent_credits` | `20` and `1000`: an installed agent a month in `ai_agents`, and its credits |
 
-Show the user the template's parameters and defaults from the list before rendering, and render with
-a `key_prefix` when the catalog may already hold the template's keys. Then a dry run, the plan shown
-to the user, and the import only when the plan has no conflicts (`@pontive/server` 3.22.1+, `pontive`
-0.21.0+, `pontive-go` v0.23.0+):
+Show the user the template's parameters and defaults from the list, and read its imports first: if this
+instance imported it before, this is an update (below). Use a `key_prefix` when the catalog may already
+hold the template's keys. Then a dry run, the plan shown to the user, and the apply only when the plan
+has no conflicts, naming the version the plan's `template` echoes (`@pontive/server` 1.33.3+, `pontive`
+0.21.3+, `pontive-go` v0.23.2+):
 
 ```ts
 import { Pontive } from "@pontive/server";
@@ -71,12 +75,11 @@ const admin = new Pontive(); // a key with sys:billing:manage, not the decision 
 
 for await (const t of admin.billing.catalog.templates.list()) console.log(t.key, t.version, t.parameters);
 
-const { document } = await admin.billing.catalog.templates.render("ai_credits_starter", {
-  parameters: { key_prefix: "acme", currency: "EUR", seat_price: "25" }, // each one left out takes its default
-});
-const plan = await admin.billing.catalog.import({ document, mode: "create_only" }); // a dry run
+const template = { key: "ai_credits_starter", parameters: { key_prefix: "acme", currency: "EUR", seat_price: "25" } }; // each left out takes its default
+const plan = await admin.billing.catalog.import({ template, mode: "create_only" }); // a dry run of the latest version
+// plan.template: the version billing rendered, and every parameter with its default resolved
 if (plan.conflicts.length === 0) {
-  await admin.billing.catalog.import({ document, mode: "create_only", dry_run: false });
+  await admin.billing.catalog.import({ template: { ...template, version: plan.template!.version }, mode: "create_only", dry_run: false });
 }
 ```
 
@@ -86,43 +89,50 @@ Python:
 client = pontive.Pontive()   # a key with sys:billing:manage, not the decision key
 for t in client.billing.catalog.templates.list():
     print(t["key"], t["version"], t["parameters"])
-rendered = client.billing.catalog.templates.render("ai_credits_starter", {"parameters": {"key_prefix": "acme"}})
-plan = client.billing.catalog.import_({"document": rendered["document"], "mode": "create_only"})   # a dry run
+template = {"key": "ai_credits_starter", "parameters": {"key_prefix": "acme"}}
+plan = client.billing.catalog.import_({"template": template, "mode": "create_only"})   # a dry run of the latest version
 if not plan["conflicts"]:
-    client.billing.catalog.import_({"document": rendered["document"], "mode": "create_only", "dry_run": False})
+    client.billing.catalog.import_({"template": {**template, "version": plan["template"]["version"]},
+                                    "mode": "create_only", "dry_run": False})
 ```
 
 Go:
 
 ```go
 client, err := management.New(management.Config{}) // a key with sys:billing:manage, not the decision key
-for t, err := range client.Billing.Catalog.Templates.All(ctx, nil) { /* t.Key, t.Version, t.Parameters */ }
-rendered, err := client.Billing.Catalog.Templates.Render(ctx, management.TemplateAICreditsStarter,
-	&management.RenderCatalogTemplateRequest{Parameters: map[string]any{"key_prefix": "acme"}})
-req := rendered.ImportRequest() // mode create_only, a dry run
+for t, err := range client.Billing.Catalog.Templates.All(ctx, nil) { /* t.Key, t.Version, t.Versions, t.Parameters */ }
+req := management.TemplateImportRequest(management.TemplateAICreditsStarter, map[string]any{"key_prefix": "acme"}) // create_only, a dry run
 plan, err := client.Billing.Catalog.Import(ctx, req)
 if err == nil && len(plan.Conflicts) == 0 {
+	req.Template.Version = management.Ptr(plan.Template.Version) // apply what the dry run planned
 	req.DryRun = management.Ptr(false)
 	_, err = client.Billing.Catalog.Import(ctx, req)
 }
 ```
 
-- **Always name `mode: "create_only"`.** The import route's default is `apply`, which changes existing
-  objects to the document's. `dry_run` is `true` unless you send `false`.
+- **Always name `mode: "create_only"` on a first import.** The import route's default is `apply`, which
+  changes existing objects to the template's. `dry_run` is `true` unless you send `false`.
+- **The apply names its version,** the one the dry run's `plan.template.version` echoes, so what applies
+  is what the user saw, whatever billing release comes between. Billing refuses an `apply` by reference
+  with `dry_run: false` and no version: `422 missing_required_field`, `template.version`.
 - **The plan** lists `created`, `changed`, `unchanged`, `absent` (yours, left alone) and `conflicts`,
-  each `{ kind, key, field, message }`. An apply with any conflict is `409 import_conflict` and applies
-  nothing. The same render imported twice changes nothing.
-- **Pass the rendered document unchanged.** To change it, render again with other parameters; change
-  the imported objects afterwards as any catalog object: the template never touches them again.
-- **The MCP server:** `list_catalog_templates`, then `render_catalog_template`, then `import_catalog`
-  with `body.mode` `create_only`, a dry run unless `body.dry_run` is `false`. Show the user the plan and
-  get their go-ahead before the call with `dry_run: false`.
-- **A newer version** (`YYYY-MM`, listed in `versions`): render it with the same parameters and the
-  same `key_prefix`, and import with `mode: "apply"`, dry run first: new models are new rates, changed
-  prices are rates appended from now.
-- **Errors:** `404 template_not_found`, `422 template_parameters_invalid` (one `details` entry per
-  `parameters.<key>`), `409 import_conflict`, and on the import `403 module_required` while the
-  instance's billing is off; listing and rendering still answer then.
+  each `{ kind, key, field, message }`, and `template`, the version rendered with every parameter. An
+  apply with any conflict is `409 import_conflict` and applies nothing. The same import twice changes
+  nothing.
+- **Never copy a rendered document into the import.** `templates.render()` and
+  `render_catalog_template` are for showing the user what a template creates; the reference imports
+  exactly that document. To change it, change the parameters; change the imported objects afterwards
+  as any catalog object: the template never touches them again unless you update it.
+- **The MCP server:** `list_catalog_templates` and `list_catalog_template_imports`, then
+  `import_catalog` with `body.template` `{ key, parameters }` and `body.mode` `create_only`, a dry run
+  unless `body.dry_run` is `false`. Show the user the plan and get their go-ahead, then call again with
+  `body.template.version` set to the plan's `template.version` and `body.dry_run: false`. Never pass a
+  `render_catalog_template` document as `body.document`.
+- **Errors:** `404 template_not_found`; `422 template_parameters_invalid`, one `details` entry per
+  `template.parameters.<key>` (`parameters.<key>` on a render); `422 missing_required_field` on
+  `template.version` or `template.key`; `422 effective_at_before_rates`; `409 import_conflict`; and on
+  the import `403 module_required` while the instance's billing is off. Listing, reading and rendering
+  still answer then.
 
 **Meter calls against it** with the metered LLM client, the preset and the same prefix:
 `pontive.ai.fromToken(principal).fetch({ preset: "ai_credits_starter", keyPrefix: "acme" })` as the
@@ -134,12 +144,85 @@ https://www.pontive.com/docs/guides/meter-llm-calls.md,
 https://www.pontive.com/docs/python/meter-llm-calls.md,
 https://www.pontive.com/docs/go/meter-llm-calls.md. The token features are `on_unavailable: deny`.
 
+### Update to a newer version
+
+Billing records every applied import of a template, by reference or by a document with its template
+header, never a dry run: `version`, `parameters` (every one, defaults resolved), `key_prefix` (`null`
+for none), `mode`, `source`, `effective_at`, `created_at` and `actor`, newest first.
+`templates.listImports(key)` (Python `list_imports`, Go `ListImports` and `AllImports`, MCP
+`list_catalog_template_imports`, `GET /v1/billing/catalog/templates/{template}/imports`) lists it.
+
+For each key prefix whose newest import is at an older version than the list's `version`, apply the
+latest by reference with **that import's `parameters`**, dry run first, then the version the plan
+echoes. Never the defaults: they would replace the vendor's own markup or `credit_price` and reprice
+every model. One update per key prefix; one whose newest import is at the latest is up to date.
+
+```ts
+import type { CatalogTemplateImport } from "@pontive/server/management";
+
+let previous: CatalogTemplateImport | undefined;
+for await (const r of admin.billing.catalog.templates.listImports("ai_credits_starter")) {
+  if (r.key_prefix === "acme") { previous = r; break; } // newest first
+}
+const update = { key: "ai_credits_starter", parameters: previous!.parameters };
+const dry = await admin.billing.catalog.import({ template: update, mode: "apply" }); // show dry.created and dry.changed
+await admin.billing.catalog.import({ template: { ...update, version: dry.template!.version }, mode: "apply", dry_run: false });
+```
+
+```python
+previous = next(r for r in client.billing.catalog.templates.list_imports("ai_credits_starter") if r["key_prefix"] == "acme")
+update = {"key": "ai_credits_starter", "parameters": previous["parameters"]}
+plan = client.billing.catalog.import_({"template": update, "mode": "apply"})   # a dry run of the latest version
+client.billing.catalog.import_({"template": {**update, "version": plan["template"]["version"]}, "mode": "apply", "dry_run": False})
+```
+
+```go
+var previous *management.CatalogTemplateImport
+for rec, err := range client.Billing.Catalog.Templates.AllImports(ctx, management.TemplateAICreditsStarter, nil) {
+	if err != nil {
+		return err
+	}
+	if rec.KeyPrefix != nil && *rec.KeyPrefix == "acme" { // newest first
+		previous = &rec
+		break
+	}
+}
+req := management.TemplateImportRequest(previous.Key, previous.Parameters)
+req.Mode = management.Ptr(management.ImportModeApply)
+plan, err := client.Billing.Catalog.Import(ctx, req) // a dry run of the latest version
+req.Template.Version = management.Ptr(plan.Template.Version)
+req.DryRun = management.Ptr(false)
+_, err = client.Billing.Catalog.Import(ctx, req)
+```
+
+- **What it changes.** New models are new rates; changed prices are rates appended from `effective_at`,
+  never edited. A recorded parameter the newer version no longer has is refused
+  (`template_parameters_invalid`): leave it out; a new one takes its default.
+- **Versions are kept.** A released version (`YYYY-MM`, listed in `versions`) is never removed or
+  edited. `templates.getVersion(key, version)` (`get_version`, `GetVersion`, MCP
+  `get_catalog_template_version`) reads an older version's parameters, the only ones an import naming
+  it accepts. Offer the user the latest version only: older ones exist so records stay reproducible.
+- **No rollback.** Applying an older version only appends its prices from `effective_at`, and the
+  models a newer version added stay. To revert prices, apply again with the earlier parameters, or edit
+  the rates.
+- **`effective_at`**, RFC 3339, is when changed and new rates on a rate card the instance has start;
+  leave it out for now. A future one schedules the update: until then the card keeps its rates, and a
+  model new in the version is priced at the card's default rate, the dearest model's price, never free.
+  An `effective_at` that would leave a rate series unpriced is `422 effective_at_before_rates`
+  (`param: effective_at`), on a dry run too: for a template, any before the first instant of its
+  version's month on a card priced earlier. Its message names the earliest `effective_at` that leaves
+  no gap. `create_only` is never refused so. Typed as `EffectiveAtBeforeRatesError` in TypeScript and
+  Python, `management.ErrEffectiveAtBeforeRates` in Go. Schedule only when the user asks.
+- **The dashboard** does the same on the catalog page's **Start from a template**: "Update to
+  {latest}" per key prefix, pre-filled from its newest import, applied from now, or "Up to date with
+  {version}, imported {date}". It has no version or date picker.
+
 ## 3. Usage and consume from the token
 
 In a handler behind the resource server's middleware, pass the **verified principal**, never a raw
 token.
 
-TypeScript (`@pontive/server` 3.10.0+; the actor-limit helpers 3.17.0+):
+TypeScript (`@pontive/server` 1.33.0+):
 
 ```ts
 import { Pontive } from "@pontive/server";
@@ -322,8 +405,9 @@ await admin.billing.packages.create({
 - Pass the verified principal to `fromToken`, never a token string, and never fill `actor` from the
   request body: whoever holds the key asserts it.
 - Use your own stable `transactionId` per unit of usage (the request id), so retries never double-bill.
-- Import a rendered template with `mode: "create_only"`, a dry run first, and apply only after the user
-  has seen the plan; never edit the rendered document.
+- Import a template by reference, `mode: "create_only"` the first time, a dry run first, and apply only
+  after the user has seen the plan, naming the version it echoed; never copy a rendered document into
+  the import. Update with the newest import's parameters for its key prefix, never the defaults.
 - Cap agents with actor limits, not with your own counters: they are exact under concurrency and
   shared by every server.
 - Put commercial terms on the package or contract (`plan`); use manual limits for one Customer; let

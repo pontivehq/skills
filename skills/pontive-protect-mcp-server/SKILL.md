@@ -135,8 +135,9 @@ rules: one for third-party clients, one for every agent.
   named agents). A scope's page only links to the rules gating it.
 - Pontive MCP server: `create_approval_rule`. Management API: `POST /v1/approval-rules` with
   `sys:approval:manage` (`new Pontive().approvals.createRule(body)` in `@pontive/server`,
-  `approvals.create_rule` in Python, `Approvals.CreateRule` in Go, in the releases after 3.4.1,
-  0.10.1 and v0.10.1; with an earlier client, call the route):
+  `approvals.create_rule` in Python, `Approvals.CreateRule` in Go, in `@pontive/server` 1.33.0+
+  and the releases after `pontive` 0.10.1 and `pontive-go` v0.10.1; with an earlier client, call the
+  route):
 
 ```json
 {
@@ -277,7 +278,7 @@ The key is an instance secret key with the **`decision`** role (`sys:authz:check
 `sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
 `PONTIVE_SECRET_KEY` on the server only.
 
-TypeScript (`@pontive/server` 3.22.1+), on `withToolScopes`:
+TypeScript (`@pontive/server` 1.33.0+), on `withToolScopes`:
 
 ```ts
 import { Pontive } from "@pontive/server";

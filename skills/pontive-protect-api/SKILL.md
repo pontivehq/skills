@@ -111,7 +111,7 @@ The key is an instance secret key with the **`decision`** role (`sys:authz:check
 `sys:billing:check`, `sys:meter:ingest`, `instance:read`; dashboard role **Decision**), in
 `PONTIVE_SECRET_KEY` on the server only.
 
-Express (`@pontive/server` 3.22.1+), which verifies the token as `requireBearer` does:
+Express (`@pontive/server` 1.33.0+), which verifies the token as `requireBearer` does:
 
 ```ts
 import { Pontive } from "@pontive/server";

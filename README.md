@@ -1,6 +1,4 @@
-<p align="center">
-  <a href="https://www.pontive.com"><img src="./assets/pontive-logo.svg" height="72" alt="Pontive"></a>
-</p>
+![Pontive Skills: skills and plugins that teach AI coding agents to build on Pontive](./assets/banner.png)
 
 # Pontive Skills
 

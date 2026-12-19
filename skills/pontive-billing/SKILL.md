@@ -1,6 +1,6 @@
 ---
 name: pontive-billing
-description: Bill metered usage to the caller's Customer with Pontive, price AI with prepaid credits, and cap what each member, agent or third-party client uses - set up AI credits pricing from the ai_credits_starter catalog template (imported by reference, a dry run first), send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a decision secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, price a plan per installed agent, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, sets up AI credits pricing, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
+description: Bill metered usage to the caller's Customer with Pontive, price AI with prepaid credits, and cap what each member, agent or connected app uses - set up AI credits pricing from the ai_credits_starter catalog template (imported by reference, a dry run first), send usage events and consume entitlements from a verified token (fromToken in TypeScript, Python and Go, with a decision secret key), record who used (actor, on_behalf_of, third_party_client_id, via), read usage per actor, price a plan per installed agent, and set actor limits from the plan (package actor_limits, contract edits, billing settings defaults), as the vendor (manual limits) or through the customer's own admins, with hard or soft limits, warn_at warnings and the actor_limit webhooks. Use when the user meters AI or API usage, sets up AI credits pricing, gates a paid feature with check or consume, bills usage per organization, asks which member or agent used what, or wants to cap an agent's or a member's spend in a Pontive app.
 ---
 
 # Usage, AI credits, entitlements and actor limits in Pontive
@@ -8,7 +8,7 @@ description: Bill metered usage to the caller's Customer with Pontive, price AI 
 A **Customer** (`cus_…`), usually an organization's, pays. Usage events go to the ingest host; checks
 and consumes of a feature go to the authz host; packages, contracts and limits live on the management
 API. Every usage event, check and consume can also say **who used** inside the Customer: a member, an
-agent acting for a member, a third-party client, a service account. That attribution feeds per-actor
+agent acting for a member, a connected app, a service account. That attribution feeds per-actor
 reports and **actor limits** (`alim_…`), which cap one actor's usage inside the Customer.
 
 Read: https://www.pontive.com/docs/guides/attribute-usage.md,
@@ -285,10 +285,10 @@ if err == nil && !res.Allowed && res.ActorLimitReached() != nil { /* an actor li
 | Token | `actor` | `on_behalf_of` | `third_party_client_id` | `via` |
 | --- | --- | --- | --- | --- |
 | A user's, own app | the user | | | |
-| A user's, third-party client | the user | | the client's `app_` id | |
+| A user's, connected app | the user | | the app's `app_` id | |
 | An agent's own | the agent, with its instance | | | |
 | Delegated to an agent (`act.sub` `agt_`) | the agent, with `act`'s instance | the user | | |
-| Relayed by a service account (`act.sub` `sa_`) | the user | | the client, if any | the service account |
+| Relayed by a service account (`act.sub` `sa_`) | the user | | the connected app, if any | the service account |
 | A service account's own | the service account | | | |
 
 **Who pays**: the `customerId` / `customer_id` / `TokenOptions.CustomerID` you pass, whatever the

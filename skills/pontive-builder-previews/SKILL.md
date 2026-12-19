@@ -50,7 +50,7 @@ Development instances accept `https://*.preview.example.com/callback`:
   `*.vusercontent.net`, `*.netlify.app` are refused (`422 field_invalid_format`).
   `*.myproject.vercel.app` is fine.
 - A production instance refuses any wildcard (`422 redirect_uri_wildcard_not_allowed`).
-- Not for post-logout redirect URIs, and never for third-party (CIMD, DCR) clients.
+- Not for post-logout redirect URIs, and never for connected apps (CIMD, DCR clients).
 
 ## Inside the preview iframe
 

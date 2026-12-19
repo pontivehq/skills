@@ -220,7 +220,7 @@ for another API of the instance as `invalid_token`.
   evaluates the pair (`pontive-agents-and-delegation`).
 - Object-level questions (this document, another organization, a change seconds ago) go to the
   authorization API, not the token: `pontive-organizations-and-roles`.
-- A permission an agent or third-party client may use only with a person's approval is in the
+- A permission an agent or a connected app may use only with a person's approval is in the
   token's `approval_permissions`, not `permissions`: the SDKs' permission checks answer `403`
   `approval_required` with an `approval_url` until someone approves, given a secret key to ask
   Pontive with: https://www.pontive.com/docs/guides/agent-approvals.md (*Your API: permission gates*), and `pontive-agents-and-delegation`.

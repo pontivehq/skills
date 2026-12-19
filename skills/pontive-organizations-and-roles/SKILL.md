@@ -40,8 +40,8 @@ https://www.pontive.com/docs/api-reference/authz/authzen.md
 - `roles` is an **array of effective roles**. There is no single `role` claim: check for the role or,
   better, the permission you need.
 - In `b2c` every user token carries `org_id`, the user's own organization, with the roles held
-  there. Assign plan tiers as roles on that organization, beside `owner`. A third-party client
-  (CIMD or DCR) acts there too, whatever the client profile's `organizations` says.
+  there. Assign plan tiers as roles on that organization, beside `owner`. A connected app
+  (CIMD or DCR) acts there too, whatever the connected apps' profile's `organizations` says.
 - The one exception: a **suspended** organization (an admin's suspension, or billing's under
   `access_outcomes` `suspend`) drops from the token. A `b2c` user still signs in, with no `org_id`
   and `session.organization` `null`: handle it as a `b2b` session in no organization. To keep
@@ -123,7 +123,7 @@ Once and never back, by a workspace owner or admin: the project's settings in th
 - Nothing is rewritten: organization ids, members, roles, installations, Customers, sessions and
   tokens stay. Each organization becomes ordinary and takes members, invitations, organization
   agents and, as the plan allows, custom resource types.
-- It sets `sign_up_organization: create` and the third-party profile's `organizations: all`; new
+- It sets `sign_up_organization: create` and the connected apps' profile's `organizations: all`; new
   organizations are named "My organization" unless the template says otherwise.
 - `409`: `preview_stale` (expired, or the figures moved: preview again), `organization_limit_exceeded`
   (on Free an instance holds more than 5 organizations, the preview's `organization_limit`: change

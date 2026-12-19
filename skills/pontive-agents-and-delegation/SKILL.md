@@ -10,6 +10,12 @@ organization (`org`), installed where it works with roles, and authenticated wit
 credential. **Delegation** lets it act *for a user*: the token's `sub` is the user, `act.sub` the
 agent, and every check answers for what **both** may do.
 
+An AI feature you build is registered as an agent, not a service account: a service account is never
+held to approval rules and is never attributed as an agent. A client a user brings (Claude, ChatGPT,
+Cursor, a CLI, self-registered by CIMD or DCR) is a **connected app**, `third_party_client` in the
+API: it acts only as that user, within the scopes they consented to, and holds no roles. The
+dashboard has both under *Agents*.
+
 Read: https://www.pontive.com/docs/api-reference/management/agents.md,
 https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
@@ -64,8 +70,8 @@ curl -s -u "agt_...:$AGENT_CLIENT_SECRET" \
 
 ## 3. The agent acting for a user
 
-1. The instance allows it: `agent_delegation_enabled` is **off by default**
-   (`PATCH /v1/apps/settings`, https://www.pontive.com/docs/api-reference/management/third-party-clients.md).
+1. The instance allows it: `agent_delegation_enabled` is **off by default** (dashboard: *Agents →
+   Settings → Agent delegation*; `PATCH /v1/apps/settings`, https://www.pontive.com/docs/api-reference/management/third-party-clients.md).
 2. A **delegation grant** from your backend, never from the agent: `POST /v1/delegations` with
    `user_id`, `agent_id`, `organization_id` (omit for the instance root, which needs a root
    installation), `scopes` (within the agent's client grants) and optional `expires_at`. The user
@@ -105,7 +111,7 @@ holding `sys:authz:check`). Use `checkBatch`, `listAccessible` and `filterAccess
 ## 5. Approvals: a person in the loop
 
 A customer can require a person's approval before a **registered agent** (`agt_…`, delegated or
-acting as itself) or a **third-party client** (self-registered by CIMD or DCR, always acting for the
+acting as itself) or a **connected app** (self-registered by CIMD or DCR, always acting for the
 signed-in user) does an action: a permission (`invoice_pay` on an invoice), or an API
 scope and through it an MCP tool (`pontive-protect-mcp-server` for tools). Users and first-party
 apps never wait. The check then answers **approval required** with a link; the approver signs in
@@ -118,7 +124,7 @@ https://github.com/pontivehq/pontive-python#agent-approvals,
 https://github.com/pontivehq/pontive-go#approvals.
 
 **The rule.** `create_approval_rule` (Pontive MCP server), `POST /v1/approval-rules`, or the
-dashboard's *Agents → Approval rules* (third-party clients' rules: *Apps → Third-party clients*).
+dashboard's *Agents → Approval rules*, *For agents* and *For connected apps*.
 Each rule has one target, `callers`: `third_party_clients` (the whole group; one is never named,
 since its identity is self-asserted), `all_agents`, or `agents` with `agent_ids` (1 to 20). An agent
 target's `acting` is `for_user`, `as_self` or both, by default every way the approver can serve:
@@ -179,7 +185,7 @@ Python: `require_bearer(rs, permissions=[...])`, and `authz.check(..., approval=
 details_digest=details_digest(body)))` raising `ApprovalRequiredError` (`err.body()`, `err.headers()`).
 Go: `BearerOptions.Permissions`, and `az.Check(..., authz.CheckOptions{Approval: &approval.Context{...}})`
 returning an `*authz.ApprovalRequiredError` (`ar.WriteResponse(w)`). A check by a bare user subject
-is never gated: check third-party clients' calls by token, as the action check does.
+is never gated: check connected apps' calls by token, as the action check does.
 
 **The agent: on `approval_required`.** Show the user `approval_url` (it is also emailed to the
 approvers), wait `retry_after` seconds, and retry **the same call with the same arguments**: Pontive
@@ -353,6 +359,7 @@ https://www.pontive.com/docs/reference/installed-agent-limits.md has the filters
 - An approval is a person's decision: never approve for the user, and never work around an
   `approval_required` answer (another token, another route, the check skipped). Losing the
   authority behind a request (revoked grant, suspended installation) cancels it.
-- Organizations can block or allow third-party clients and agents (`client-policy` routes).
+- Organizations can block or allow connected apps and agents (`client-policy` routes; dashboard:
+  the organization's *Agents → Client policy*).
 - Answer an agent with a decision's coarse `reason`, never an explanation or `granted_by`: those are
   for the people who administer access.

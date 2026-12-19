@@ -279,7 +279,7 @@ The key is an instance secret key with the **`decision`** role (`sys:authz:check
 `sys:billing:check`, `sys:meter:ingest`, `sys:api:read`, `instance:read`; dashboard role
 **Decision**), in `PONTIVE_SECRET_KEY` on the server only.
 
-TypeScript (`@pontive/server` 1.33.5+), on `withToolScopes`, which must wrap the server before any
+TypeScript (`@pontive/server` 1.33.14+), on `withToolScopes`, which must wrap the server before any
 tool is registered:
 
 ```ts
@@ -288,7 +288,7 @@ import { z } from "zod";
 
 const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
 const server = withToolScopes(new McpServer({ name: "acme", version: "1.0.0" }), rs, {
-  decisions: pontive.decisions,
+  transactions: pontive.transactions,
   tools: {
     pay_invoice: {
       permission: "invoice_pay",
@@ -309,8 +309,8 @@ server.registerTool("pay_invoice", {
 }, payInvoice);
 ```
 
-Python (`pontive` 0.21.5+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
-decisions, and each paid tool takes the MCP `Context` and an `idempotency_key`:
+Python (`pontive` 0.21.11+), a decorator under `@server.tool()`; it takes an `AsyncPontive`'s
+transactions, and each paid tool takes the MCP `Context` and an `idempotency_key`:
 
 ```python
 from pontive import ResourceRef
@@ -318,7 +318,7 @@ from pontive.management import AsyncPontive
 from pontive.mcp import ToolDecision, ToolDecisions, report_usage
 
 client = AsyncPontive()   # PONTIVE_SECRET_KEY: a key with the decision role
-paid = ToolDecisions(client.decisions, {
+paid = ToolDecisions(client.transactions, {
     "pay_invoice": ToolDecision(permission="invoice_pay",
                                 resource=lambda args: ResourceRef("invoice", args["invoice_id"]),
                                 feature="ai_credits", quantity=12),
@@ -335,23 +335,23 @@ async def summarize(doc_id: str, ctx: Context, idempotency_key: str | None = Non
     return answer.text
 ```
 
-Go (`pontive-go` v0.23.5+), receiving middleware mounted **after** `mcpsdk.ToolScopes`, with
-`d, err := decisions.New(decisions.Config{})`:
+Go (`pontive-go` v0.23.13+), receiving middleware mounted **after** `mcpsdk.ToolScopes`, with
+`d, err := transactions.New(transactions.Config{})`:
 
 ```go
 server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map[string]mcpsdk.ToolDecision{
-	"summarize": {Hold: func(call *mcp.CallToolRequest) (decisions.HoldRequest, error) {
-		return decisions.HoldRequest{
-			Permission: "document_summarize", Resource: decisions.Resource{Type: "document", ID: docID(call)},
-			Lines: []decisions.Line{{Feature: "llm_output_tokens", Quantity: "4096"}},
+	"summarize": {Hold: func(call *mcp.CallToolRequest) (transactions.HoldRequest, error) {
+		return transactions.HoldRequest{
+			Permission: "document_summarize", Resource: transactions.Resource{Type: "document", ID: docID(call)},
+			Lines: []transactions.Line{{Feature: "llm_output_tokens", Quantity: "4096"}},
 		}, nil
 	}},
 }))
 ```
 
-`Consume` builds a `decisions.ConsumeRequest` for a known price. Leave its `Call` and
+`Consume` builds a `transactions.ConsumeRequest` for a known price. Leave its `Call` and
 `TransactionID` empty: the middleware fills them from the tool call. The tool reads the decision with
-`decisions.DecisionFrom(ctx)`, or the hold with `decisions.HoldFrom(ctx)`, and settles it with
+`transactions.DecisionFrom(ctx)`, or the hold with `transactions.HoldFrom(ctx)`, and settles it with
 `Settle`. Both middlewares read the principal `mcpsdk.Bearer(rs)` puts in the SDK's `TokenInfo`
 (`mcpsdk.PrincipalFrom`): https://www.pontive.com/docs/go/mcp-server.md.
 

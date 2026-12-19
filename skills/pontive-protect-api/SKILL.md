@@ -100,7 +100,7 @@ language: a JWT library against the instance's JWKS, making every check in the t
 ## 4. Paid routes: one decision
 
 A route that costs the caller something asks two questions: may this caller do it, and is it paid
-for. **`requireAndConsume`** asks both in one request, `POST /v1/decisions` on the authz host, by the
+for. **`requireAndConsume`** asks both in one request, `POST /v1/transactions/authorize` on the authz host, by the
 token the route was called with (an agent's delegation and any approval rule included), and charges
 the call when it is allowed. A call priced only after it runs, such as an LLM call, uses
 **`requireAndHold`**: its worst case is held first, then settled with what it used. Read
@@ -111,7 +111,7 @@ The key is an instance secret key with the **`decision`** role (`sys:authz:check
 `sys:billing:check`, `sys:meter:ingest`, `sys:api:read`, `instance:read`; dashboard role
 **Decision**), in `PONTIVE_SECRET_KEY` on the server only.
 
-Express (`@pontive/server` 1.33.5+), which verifies the token as `requireBearer` does:
+Express (`@pontive/server` 1.33.14+), which verifies the token as `requireBearer` does:
 
 ```ts
 import { Pontive } from "@pontive/server";
@@ -120,7 +120,7 @@ import { requireAndConsume } from "@pontive/server/resource-server/express";
 const pontive = new Pontive(); // PONTIVE_SECRET_KEY: a key with the decision role
 
 app.post("/invoices/:id/pay", express.json(), requireAndConsume(rs, {
-  decisions: pontive.decisions,
+  transactions: pontive.transactions,
   permission: "invoice_pay",
   resource: (req) => ({ type: "invoice", id: req.params.id }),
   feature: "ai_credits", quantity: 12,
@@ -137,25 +137,25 @@ It answers each refusal itself: `403 insufficient_permission`, the `403` approva
 `400 transaction_id_required` and `422 idempotency_key_reused` or `idempotency_key_exhausted`.
 `requireAndHold(rs, { …, lines })` settles what the handler puts in
 `res.locals.usage`, or the held lines on success, and releases on failure. In a Web-standard handler,
-call `pontive.decisions.requireAndConsume(principal, {...})` or `.requireAndHold(...)`, naming the
+call `pontive.transactions.requireAndConsume(principal, {...})` or `.requireAndHold(...)`, naming the
 `call` (`{ name: "POST /invoices/{id}/pay", arguments: { id } }`; required), and answer a throw with
 `decisionErrorResponse(err)`.
 
-Python (`pontive` 0.21.5+): `client.decisions.require_and_consume(principal, permission=...,
+Python (`pontive` 0.21.11+): `client.transactions.require_and_consume(principal, permission=...,
 resource=ResourceRef(...), feature=..., quantity=..., transaction_id=...,
 call=DecisionCall("POST /invoices/{id}/pay", {"id": invoice_id}))` and `require_and_hold(...,
 lines=[...], call=...)`, `DecisionCall` from `pontive.management`, or the FastAPI dependencies
-`require_and_consume(rs, client.decisions, ...)` and `require_and_hold(...)` from `pontive.fastapi`,
-which take an `AsyncPontive`'s decisions, read the `Idempotency-Key` header as the transaction id and
+`require_and_consume(rs, client.transactions, ...)` and `require_and_hold(...)` from `pontive.fastapi`,
+which take an `AsyncPontive`'s transactions, read the `Idempotency-Key` header as the transaction id and
 name the route's call, `route_call(request)`; `call_arguments=` puts your own arguments, such as the
 body, in place of the path parameters and query. A held FastAPI route sets `request.state.usage`; from
 `pontive` 0.21.1 one that sets none is settled at the held lines on success and released when it raises
 or answers 400 or more, as in Express, with `add_resource_server` recording the status.
-Go (`pontive-go` v0.23.5+, package `decisions`):
-`d.RequireAndConsume(ctx, p, decisions.ConsumeRequest{...})` and `d.RequireAndHold`, each with its
-`Call: decisions.Call{Name, Arguments}` (`decisions.RouteCall(r)` gives a `ServeMux` route's), or
+Go (`pontive-go` v0.23.13+, package `transactions`):
+`d.RequireAndConsume(ctx, p, transactions.ConsumeRequest{...})` and `d.RequireAndHold`, each with its
+`Call: transactions.Call{Name, Arguments}` (`transactions.RouteCall(r)` gives a `ServeMux` route's), or
 `d.ConsumeMiddleware(build)` and `d.HoldMiddleware(build)` behind `rs.RequireBearer()`, which name
-the call from the pattern the request matched, with `decisions.WriteError(w, err)` for a refusal.
+the call from the pattern the request matched, with `transactions.WriteError(w, err)` for a refusal.
 
 - **`transactionId` is required and yours:** one per call, the same on every retry, such as the
   caller's `Idempotency-Key`. A retry replays the charge, never doubles it, and decides authorization
@@ -173,7 +173,7 @@ the call from the pattern the request matched, with `decisions.WriteError(w, err
   one at the HTTP transport. https://www.pontive.com/docs/guides/meter-llm-calls.md,
   https://www.pontive.com/docs/python/meter-llm-calls.md,
   https://www.pontive.com/docs/go/meter-llm-calls.md.
-- **Any other language:** `POST https://authz.{region}.pontive.com/v1/decisions` with the decision key
+- **Any other language:** `POST https://authz.{region}.pontive.com/v1/transactions/authorize` with the decision key
   as bearer and `{ token, audience, permission, resource: { type, id }, feature, quantity,
   transaction_id, call_digest }`, `token` being the access token the route was called with and
   `audience` the API's identifier, or `mode: "hold"` with `lines`. `call_digest` is `sha256:` and the

@@ -1,115 +1,130 @@
 ---
 name: pontive-vue
-description: Add Pontive sign-in, sign-up, a signed-in-only page and the account menu to a Vue 3 single-page app (Vite, Vue Router) with @pontive/vue and @pontive/oidc-client. Use when the user wants authentication or sign-in with Pontive in a Vue or Vite + Vue app.
+description: Add Pontive sign-in, sign-up, signed-in-only routes and the account menu to a Vue 3 single-page app (Vite, Vue Router) with @pontive/vue, and call your own API as the signed-in user. Use when the user wants authentication or sign-in with Pontive in a Vue or Vite + Vue app (not Nuxt).
 ---
 
-# Pontive in a Vue 3 app
+# Pontive in a Vue 3 single-page app
 
-Pontive's UI is a set of web components (`pont-*`). Vue mounts them directly, so
-`@pontive/vue` has no wrapper components: it starts the CDN load and gives the element
-types. What the React binding does for you, a Vue app does itself: **set the provider's SDK**.
+Packages: `@pontive/vue` (the `createPontive()` plugin, `useAuth()`, the `requireAuth()` router guard
+and the components; it brings `@pontive/oidc-client`) and `@pontive/pontkit-loader` (its Vite plugin).
+Do not install `@pontive/pontkit-core`. Composition API and `<script setup>` only.
 
 Read before writing code (Markdown at each URL):
 
-- The Vue quickstart: https://www.pontive.com/docs/quickstart/vue.md
-- The auth proxy, with production recipes: https://www.pontive.com/docs/sdk/auth-proxy.md
-- Components, attributes and events: https://www.pontive.com/docs/sdk/bindings.md
+- Quickstart: https://www.pontive.com/docs/quickstart/vue.md
+- The auth proxy, with Vercel, Netlify, Cloudflare, CloudFront, nginx and Caddy recipes: https://www.pontive.com/docs/sdk/auth-proxy.md
+- Components, props and events: https://www.pontive.com/docs/sdk/bindings.md
 
-There are no Vue composables and no router guard in the package. Do not invent `usePontive()`-style
-APIs. `npx pontive init` does not scaffold Vue; without an account, create the instance with the API
-call in https://www.pontive.com/auth.md and `"app": { "type": "spa" }` (`pontive-start` skill).
+No instance yet? `npx pontive@latest init` detects Vite + Vue, installs both packages, writes the
+files below (`src/App.vue` and `src/router/index.ts` replaced only when you agree, `--yes` for an
+agent) and creates an unclaimed development instance (`pontive-start` skill).
 
 ## Setup
 
 ```sh
-npm install @pontive/vue @pontive/oidc-client vue-router
-npm install --save-dev @pontive/pontkit-loader
+npm install @pontive/vue @pontive/pontkit-loader
+```
+
+```sh title=".env.local"
+PONTIVE_ISSUER=https://acme-x7k2p9qa-dev.auth.us.pontive.dev   # read by vite.config.ts only
+PONTIVE_CLIENT_ID=app_...
 ```
 
 ```ts title="vite.config.ts"
-import { defineConfig, loadEnv } from "vite";
-import vue from "@vitejs/plugin-vue";
-import { viteAuthProxy } from "@pontive/pontkit-loader/proxy";
+import { pontive } from '@pontive/pontkit-loader/vite'
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
-  return {
-    // SFC templates are compiled here, so tell this compiler that pont-* tags are custom elements.
-    plugins: [vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith("pont-") } } })],
-    server: { proxy: viteAuthProxy({ authHost: env.PONTIVE_AUTH_HOST }) },
-  };
-});
+export default defineConfig({
+  // The dev and preview servers proxy /__pontive to PONTIVE_ISSUER; the browser gets the client id.
+  plugins: [vue(), pontive()],
+})
 ```
 
 ```ts title="src/main.ts"
-import { createApp } from "vue";
-import PontKit from "@pontive/vue";
-import App from "./App.vue";
-import { router } from "./router";
+import { createPontive } from '@pontive/vue'
 
-createApp(App).use(PontKit).use(router).mount("#app"); // PontKit loads the web components
+const app = createApp(App)
+app.use(createPontive({ domain: '/__pontive', appId: import.meta.env.PONTIVE_CLIENT_ID })) // before the router
+app.use(router)
+app.mount('#app')
 ```
-
-(With the in-browser template compiler instead of SFCs, set
-`app.config.compilerOptions.isCustomElement = isPontElement`, imported from `@pontive/vue`.)
 
 ```vue title="src/App.vue"
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { Auth } from "@pontive/oidc-client";
-import { auth } from "./auth"; // reactive({ resolved: false, isAuthenticated: false })
-
-type AuthState = { resolved: boolean; isAuthenticated: boolean };
-const env = import.meta.env; // templates cannot read import.meta themselves
-const provider = ref<HTMLElement & { sdk?: unknown; auth?: AuthState }>();
-const onAuthChanged = (e: Event) => Object.assign(auth, (e as CustomEvent<AuthState>).detail);
-
-onMounted(() => {
-  provider.value!.sdk = Auth; // the one thing Vue must do itself
-  if (provider.value!.auth) Object.assign(auth, provider.value!.auth);
-});
+import { PontiveProvider } from '@pontive/vue'
 </script>
 
 <template>
-  <pont-provider
-    ref="provider"
-    :app-id="env.VITE_PONTIVE_APP_ID"
-    :domain="env.VITE_PONTIVE_AUTH_DOMAIN"
-    :api-base-url="env.VITE_PONTIVE_API_BASE_URL"
-    scope="openid email profile offline_access pontive:me:read pontive:me:manage"
-    signin-url="/signin"
-    signup-url="/signup"
-    signin-redirect-url="/"
-    @pont-auth-changed="onAuthChanged"
-  >
-    <pont-account-menu v-if="auth.isAuthenticated" />
+  <PontiveProvider>
     <RouterView />
-  </pont-provider>
+  </PontiveProvider>
 </template>
 ```
 
-Routes: `/signin/:rest(.*)*` renders `<pont-signin />`, `/signup/:rest(.*)*` renders `<pont-signup />`
-(a flow moves through sub-paths). A signed-in-only view watches `auth` and, once `resolved` and signed
-out, does `router.replace({ path: "/signin", query: { redirect_url: "/dashboard" } })`; the provider
-sends the user back to `redirect_url` after sign-in.
+```ts title="src/router/index.ts"
+import { requireAuth, Signin, Signup } from '@pontive/vue'
 
-Environment (`.env.local`): `PONTIVE_AUTH_HOST` (read by `vite.config.ts` only, never `VITE_`-prefixed),
-`VITE_PONTIVE_AUTH_DOMAIN=/__pontive`, `VITE_PONTIVE_APP_ID`, `VITE_PONTIVE_API_BASE_URL`
-(`https://api.us.pontive.com` for the account menu). Register `http://localhost:5173` and each
-deployed URL as the app's allowed origins; for the account menu, allow `offline_access`,
-`pontive:me:read`, `pontive:me:manage` and turn refresh tokens on.
+routes: [
+  { path: '/login', component: Signin },   // the SDK's sign-in page
+  { path: '/signup', component: Signup },  // and its sign-up page
+  { path: '/', component: HomeView, beforeEnter: requireAuth() },
+]
+```
+
+```vue title="src/views/HomeView.vue"
+<script setup lang="ts">
+import { AccountMenu, useAuth } from '@pontive/vue'
+
+const { user, organization } = useAuth()
+</script>
+
+<template>
+  <AccountMenu />
+  <p>Signed in as {{ user?.email }} in {{ organization?.id }}</p>
+</template>
+```
+
+Register `http://localhost/` as a redirect and post-logout URI of the app (a sandbox instance matches
+any port), and each deployed origin's `/` too. `requireAuth()` sends a signed-out visitor to `/login`
+with `redirect_url`; the provider sends them back there after sign-in. With Vue Router installed,
+that, and the switch between `/login` and `/signup`, are route changes, not page loads.
+
+## Calling your own API
+
+```ts title="src/main.ts"
+app.use(createPontive({
+  domain: '/__pontive',
+  appId: import.meta.env.PONTIVE_CLIENT_ID,
+  api: { resource: import.meta.env.PONTIVE_API_IDENTIFIER, scopes: ['read'] }, // e.g. api://acme
+}))
+```
+
+```ts
+const { getToken } = useAuth()
+const res = await fetch('/api/data', { headers: { Authorization: `Bearer ${await getToken()}` } })
+```
+
+`PONTIVE_API_IDENTIFIER` goes in `.env.local` beside the others. Reach the API on the app's own origin
+(`server.proxy` and `preview.proxy` for `/api` in `vite.config.ts`, and the same route on the host in
+production), so it needs no CORS. The API checks the token (`pontive-protect-api` skill).
 
 ## Rules
 
-- No secret in a Vue app: the app id and auth domain are public; secret keys and client secrets live
-  on a server only.
-- Branch on the provider's auth state (`pont-auth-changed`, `.auth`) in Vue, not with
-  `<pont-signed-in>`/`<pont-signed-out>`: those detach their children, which Vue owns.
-- Events are `pont-*` DOM events: listen with `@pont-…`; the payload is `event.detail`. A cancelable
-  one (`pont-logout`, `pont-redirect`) is cancelled with `event.preventDefault()` when you handle it
-  yourself.
-- Never call `Auth.configure()` yourself: `<pont-provider>` configures the SDK it is given.
-- Production needs the `/__pontive` forwarding on the host (auth proxy recipes), or a custom auth
-  domain.
-- Calling your own API from the SPA with a token for it is not documented yet; do not invent it.
+- No secret in a Vue app: the client id and your API's identifier are public; secret keys and client
+  secrets live on a server only, never in a `VITE_` variable.
+- `app.use(createPontive(…))` before `app.use(router)`, and `<RouterView />` inside
+  `<PontiveProvider>`, never the reverse: `requireAuth()` waits for the session, which only a mounted
+  provider resolves.
+- `requireAuth()` decides what the browser shows, not what the user may do: the API checks the access
+  token on every request.
+- Use the components (`<Signin>`, `<AccountMenu>` …), not raw `pont-*` tags: they set inputs as
+  properties once the element is defined, so objects and arrays work. Events are listeners
+  (`@organization-changed`) that get the DOM event; a cancelable one is cancelled with
+  `event.preventDefault()`.
+- Branch with `<SignedIn>` / `<SignedOut>` (each with a `fallback` slot) or `useAuth()`'s
+  `isLoaded` and `isSignedIn`, never `<pont-signed-in>` / `<pont-signed-out>`, which detach children
+  Vue owns.
+- Never call `Auth.configure()` yourself: the provider configures the SDK.
+- `pontive()` proxies in development and `vite preview` only. In production, forward `/__pontive` on
+  the host (auth proxy recipes) or use a custom auth domain.
+- Nuxt is not this skill: its server-rendered pages need a server session.
 - `get_integration_guide({ framework: "vue" })` on the docs MCP server returns the quickstart.

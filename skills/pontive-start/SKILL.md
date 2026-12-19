@@ -14,30 +14,58 @@ description: "Add Pontive sign-in to an app with no Pontive account: create an u
 
 ## 1. Prefer the CLI
 
-With Node 20 or later, in the app's directory:
+With Node 20.16 or later (or 22.3 or later), in the app's directory:
 
 ```sh
 npx pontive@latest init
 ```
 
-`init` detects the framework (Next.js, Vite + React, Express, plain Node), installs the Pontive SDK
-package, writes the auth route and middleware, and, when nobody is signed in to Pontive, creates an
-unclaimed development instance and writes its credentials (section 4). It always uses the encrypted
-handoff, so no secret passes through your transcript.
+`init` detects the framework, installs what that framework's quick-start guide installs, writes the
+guide's files (the ones the dashboard's quick start and the docs show), and, when nobody is signed in
+to Pontive, creates an unclaimed development instance and writes its credentials (section 4). It
+always uses the encrypted handoff, so no secret passes through your transcript.
 
-**A Python or Go server** runs the same command. In a directory with `pyproject.toml`,
-`requirements.txt`, `setup.py` or `Pipfile`, or with `go.mod`, and no `package.json`, `init` installs
-nothing and writes no Node helper: it creates the unclaimed development instance (a confidential `web`
-app), writes the `PONTIVE_*` variables to `.env.local` and the claim record to `.pontive/`, gitignores
-both, and prints the next steps (`pip install pontive`, or `uv add pontive` / `poetry add pontive`
-when it sees `uv.lock` / `poetry.lock`; `go get github.com/pontivehq/pontive-go/serverauth` for Go; then load
-`.env.local`). In a repo that also has a `package.json`, force it with `--framework python` or
-`--framework go`. **A Vue app** is not scaffolded by `init`: use section 2 with
+| Framework | Detected by | `--framework` | API guide (`--api`) |
+| --- | --- | --- | --- |
+| Next.js | `next` | `nextjs` | |
+| React on Vite | `vite` and `react` | `react` | |
+| Express | `express`, or a `package.json` with no dependencies | `express` | `express-api` |
+| FastAPI | `fastapi` in `requirements.txt`, `pyproject.toml`, `Pipfile` or `setup.*`, or installed in `.venv` | `fastapi` | `fastapi-api` |
+| Flask | `flask`, the same way | `flask` | `flask-api` |
+| Django | `manage.py`, or `django` the same way | `django` | `django-api` |
+| Go | `go.mod` | `go` | `go-api` |
+
+It installs with the project's own installer: npm, pnpm, yarn or bun (from the lockfile); `uv add` or
+`poetry add`; pip only into the project's virtual environment (`.venv`, `venv` or `VIRTUAL_ENV`), and
+otherwise it prints the guide's `pip install` for you to run; `go get`. `--skip-install` installs
+nothing. A file the guide creates is written when it is absent; one of yours with that name is left
+and reported. A file it edits (Next.js's layout, Vite's config, Django's settings) is changed while
+the framework's starter is still there, and otherwise reported for you to do by hand. A file it
+replaces (the starter's home page) is replaced only when you agree: an agent passes `--yes`. A Python
+app or a bare virtual environment that doesn't name its framework needs `--framework`, which also
+overrides detection. **A Vue app** is not scaffolded by `init`: use section 2 with
 `"app": { "type": "spa" }`.
+
+**An app and its API in two folders** share one instance. Run `init` in one folder, then in the
+other with `--instance` naming the first (either can go first; a parent folder's `.pontive/` is found
+without `--instance`):
+
+```sh
+cd notes-api && npx pontive@latest init --framework fastapi --api
+cd ../notes-web && npx pontive@latest init --calls-api fastapi --instance ../notes-api
+```
+
+The API's guide registers the API on the instance and writes its identifier to
+`PONTIVE_API_IDENTIFIER` (an API's folder has no app's variables). The app's guide (`--calls-api` and
+the API's framework) signs in for that API and calls it on `API_URL`. The folder that joins gets its
+own app, and none of the instance's secret key or claim token: the first folder claims.
 
 **Agent mode is automatic** when `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `CI`
 is set, or with `--json`: no prompts, one JSON object on stdout, the claim link printed instead of a
-browser opened. Writes outside `.env.local`, `.pontive/` and the files `init` scaffolds need `--yes`.
+browser opened. Writes outside `.env.local`, `.pontive/` and the files `init` scaffolds, and replacing
+a file of yours with the guide's, need `--yes`. `--mcp claude-code` (or `cursor`, `gemini-cli`,
+`codex`) connects that agent to Pontive's MCP server with the new secret key; `--no-mcp` skips the
+offer. `--name` sets the project's name (default: from `package.json`, `pyproject.toml` or `go.mod`).
 `--region us|eu|au` (or `PONTIVE_REGION`) chooses the region. `--tenancy-mode b2b` (or
 `PONTIVE_TENANCY_MODE=b2b`) creates a `b2b` instance instead of a `b2c` one (section 2's table); it is
 written to `.env.local` as `PONTIVE_TENANCY_MODE`, so the dev server's keyless mode makes any later

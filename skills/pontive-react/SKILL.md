@@ -15,9 +15,12 @@ Read before writing code:
 - The auth proxy, with Vercel, Netlify, Cloudflare, CloudFront, nginx and Caddy recipes: https://www.pontive.com/docs/sdk/auth-proxy.md
 - Components, props and events: https://www.pontive.com/docs/sdk/bindings.md
 
-No instance yet? `npx pontive@latest init` detects Vite + React, installs both packages, writes
-`src/pontive.tsx` (the provider) and `vite.pontive.ts` (the dev proxy), and creates an unclaimed
-development instance (`pontive-start` skill).
+No instance yet? `npx pontive@latest init` detects Vite + React, installs `@pontive/react` and
+`@pontive/pontkit-loader`, adds `pontive()` from `@pontive/pontkit-loader/vite` to `vite.config.ts`
+(the dev server proxies `/__pontive` to the issuer, and the browser gets the client id alone), wraps
+`<App />` in `PontiveProvider` in `src/main.tsx`, replaces `src/App.tsx` when you agree (`--yes` for
+an agent), and creates an unclaimed development instance (`pontive-start` skill). Its files read
+`PONTIVE_ISSUER` and `PONTIVE_CLIENT_ID` from `.env.local`, not the `VITE_` variables below.
 
 ## Setup
 
@@ -93,7 +96,9 @@ export default function App() {
   change, with `organizationId`). For `signOut()`, `getOrganization()`, `switchOrganization()` and
   `getCurrentSession()`, import `Auth` from `@pontive/oidc-client`, the instance the provider
   configured. **Never call `Auth.configure()` yourself**: pass callbacks in the provider's `config`.
-- Calling your own API with a token issued for it (`resource`) from the SPA is not documented yet;
-  say so rather than inventing an SDK call. The API side is the `pontive-protect-api` skill.
+- To call your own API with a token issued for it, give the provider `api={{ resource, scopes }}`
+  (the API's identifier and the scopes to ask for) and send `useAccessToken()`'s token as
+  `Authorization: Bearer` (`@pontive/react` 1.33.12+); `npx pontive@latest init --calls-api <framework>`
+  writes it. The API side is the `pontive-protect-api` skill.
 
 Run `npm run dev`, open `http://localhost:5173/signup`, sign up, and you land on `/` signed in.

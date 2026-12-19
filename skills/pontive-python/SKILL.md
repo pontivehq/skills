@@ -127,16 +127,22 @@ with `code` and `request_id`. Retries and idempotency keys are built in.
 ## Without a Pontive account
 
 ```sh
-npx pontive@latest init
+npx pontive@latest init                       # FastAPI, Flask or Django, when the project names it
+npx pontive@latest init --framework fastapi   # or flask, django: a bare virtual environment, or to override
 ```
 
-In a directory with `pyproject.toml`, `requirements.txt`, `setup.py` or `Pipfile` (and no
-`package.json`), `init` installs nothing and writes no Node helper. It creates an unclaimed development
-instance, writes `.env.local` (the four variables) and `.pontive/` (the claim token; never print it),
-gitignores both, and prints the next steps: `pip install pontive` (or `uv add pontive` / `poetry add
-pontive` when it sees `uv.lock` / `poetry.lock`), then load `.env.local`. In a repo that also has a
-`package.json`, add `--framework python`. Or use the one API call in https://www.pontive.com/auth.md
-(`pontive-start` skill).
+`init` finds the framework in `manage.py` (Django), in `requirements.txt`, `pyproject.toml`,
+`Pipfile` or `setup.*`, or in what `.venv` has installed. It installs the guide's packages
+(`"pontive[fastapi]"`, `[flask]` or `[django]`, and `python-dotenv`) with `uv add` or `poetry add`
+(from their lock files), or with pip only into the project's virtual environment (`.venv`, `venv` or
+`VIRTUAL_ENV`); otherwise it prints the `pip install` for you to run. Then it writes the guide's
+files: FastAPI's `main.py` or Flask's `app.py` (`ServerAuth()`, the middleware, a home page and a
+signed-in-only `/account`); for Django it edits `mysite/settings.py` (the middleware, `LOGIN_URL`,
+loading `.env.local`) and `mysite/urls.py`, and writes `mysite/views.py` and two templates. A file of
+yours is left and reported. It creates an unclaimed development instance, writes `.env.local` and
+`.pontive/` (the claim token; never print it) and gitignores both. `--api` writes the framework's API
+guide instead (a `ResourceServer` on `/api/data`); an app that calls that API uses `--calls-api` and
+`--instance` (`pontive-start` skill). Or use the one API call in https://www.pontive.com/auth.md.
 
 ## Rules
 

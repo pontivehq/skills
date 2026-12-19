@@ -143,12 +143,15 @@ Retries and idempotency keys are built in.
 
 ## Without a Pontive account
 
-`npx pontive@latest init` in a directory with `go.mod` (and no `package.json`) installs nothing and
-writes no Node helper: it creates an unclaimed development instance, writes the `PONTIVE_*` variables
-to `.env.local` and the claim record to `.pontive/` (never print it), gitignores both, and prints the
-next steps (`go get github.com/pontivehq/pontive-go/serverauth`, then load `.env.local`). In a repo that also has
-a `package.json`, add `--framework go`. Or the one API call in https://www.pontive.com/auth.md
-(`pontive-start`).
+`npx pontive@latest init` in a directory with `go.mod` gets the `serverauth` package (`go get`) and
+writes the guide's `main.go` (`serverauth.New`, `auth.Middleware`, a home page and a signed-in-only
+`/account` behind `auth.RequireSession`); a `main.go` of yours is left and reported. It creates an
+unclaimed development instance, writes the `PONTIVE_*` variables to `.env.local` and the claim record
+to `.pontive/` (never print it), and gitignores both. Run it with `set -a; . ./.env.local; set +a`,
+then `go run .`. `--api` writes the API guide instead (`resourceserver` on `/api/data`); an app that
+calls that API uses `--calls-api go` and `--instance`. `--framework go` picks the Go guide when
+detection picks another (a repo that also has a `package.json`). Or the one API call in
+https://www.pontive.com/auth.md (`pontive-start`).
 
 ## Rules
 

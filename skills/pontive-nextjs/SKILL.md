@@ -23,7 +23,7 @@ with `framework: "nextjs"` returns the same setup.
 
 | The developer has | Do |
 | --- | --- |
-| No Pontive instance yet | `npx pontive@latest init` in the app's directory. It installs the package, writes `lib/pontive.ts`, `app/api/auth/[...pontive]/route.ts`, `app/pontive-provider.tsx` and `middleware.ts` (`proxy.ts` from Next 16), and creates an unclaimed development instance with its credentials in `.env.local`. See the `pontive-start` skill or https://www.pontive.com/auth.md. It never overwrites a file; it reports what to add by hand. |
+| No Pontive instance yet | `npx pontive@latest init` in the app's directory. It installs `@pontive/nextjs`, writes `lib/pontive.ts` (`export const pontive = pontiveAuth()`), `app/api/auth/[...pontive]/route.ts` and `proxy.ts`, edits `app/layout.tsx` to wrap `{children}` in `<pontive.Provider>`, and replaces `app/page.tsx` with a page that shows who is signed in (under `src/` in an app there). That is server sessions, confidential mode. It creates an unclaimed development instance with its credentials in `.env.local`. See the `pontive-start` skill or https://www.pontive.com/auth.md. A file of yours is left and reported; an edit the starter no longer fits is reported for you to do by hand; `app/page.tsx` is replaced only when you agree (`--yes` for an agent). |
 | An instance, and wants the embedded sign-in widgets | The quickstart: browser mode, no client secret, auth endpoints served from the app's own origin under `/__pontive`. |
 | An instance, and wants the server to sign in and refresh | Server sessions, confidential mode: `clientSecret` and `sessionSecret`. |
 

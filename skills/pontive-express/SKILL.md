@@ -9,8 +9,8 @@ Package: `@pontive/server`. Its default entry, `createServerAuth()`, runs Pontiv
 routes and keeps the session in an encrypted HttpOnly cookie, on Web `Request`/`Response`. It is a
 **confidential** app: the server holds a client secret, signs in and refreshes.
 
-Read: https://www.pontive.com/docs/quickstart/express.md (the Express quickstart: the CLI path, the
-same module by hand, the routes, protected pages, the session, deploying), and
+Read: https://www.pontive.com/docs/quickstart/express.md (the Express quickstart: the routes,
+protected pages, the session, deploying), and
 https://www.pontive.com/docs/sdk/server-sessions.md (the modes, organizations, and *Other
 frameworks*).
 
@@ -20,38 +20,39 @@ frameworks*).
 npx pontive@latest init        # add --framework express if detection picks something else
 ```
 
-For an Express app it installs `@pontive/server` and writes `pontive.ts` (or `.js`) exporting
-`pontiveRoutes` (serves `/api/auth/login`, `/api/auth/callback`, `/api/auth/logout`) and
-`pontiveSession` (refreshes ahead of your routes and sets `req.pontiveSession`, `null` when signed
-out). For plain Node it writes `handlePontive(req, res)` for `node:http`. With no Pontive account it
-also creates an unclaimed development instance and fills `.env.local` (`pontive-start` skill).
-Then:
+For an Express app, or a `package.json` with no dependencies yet, it installs `express` and
+`@pontive/server` and writes `server.js` (one of yours is left and reported). With no Pontive account
+it also creates an unclaimed development instance and fills `.env.local` (`pontive-start` skill).
+Run it with `node --env-file=.env.local --watch server.js`. The file uses the package's Express
+middleware, `@pontive/server/express` (`@pontive/server` 1.33.10+):
 
-```ts
+```js
 import express from "express";
-import { pontiveRoutes, pontiveSession } from "./pontive";
+import { createServerAuth } from "@pontive/server";
+import { getSession, pontiveRoutes, pontiveSession, requireSession } from "@pontive/server/express";
+
+const pontive = createServerAuth(); // configured from the PONTIVE_* variables in .env.local
 
 const app = express();
-app.use(pontiveRoutes);
-app.use(pontiveSession);
+app.use(pontiveRoutes(pontive)); // /api/auth/login, /api/auth/callback, /api/auth/logout
+app.use(pontiveSession(pontive)); // keeps the session current ahead of your routes
+
 app.get("/", (req, res) => {
-  const session = (req as any).pontiveSession;
-  res.send(session ? `Hello ${session.user.email}` : `<a href="/api/auth/login">Sign in</a>`);
+  const session = getSession(req); // null when signed out
+  if (!session) return res.send('<form action="/api/auth/login"><button>Sign in</button></form>');
+  res.json({ user: session.user });
 });
 
-// A page only signed-in users see: anyone else goes to sign in and comes back.
-app.get("/dashboard", (req, res, next) => {
-  if (!(req as any).pontiveSession) return res.redirect(`/api/auth/login?returnTo=${encodeURIComponent(req.originalUrl)}`);
-  next();
-}, (req, res) => res.send("Only signed-in users see this."));
+// Signed in only: a page load is sent to sign in and back, anything else gets a 401.
+app.get("/account", requireSession(), (req, res) => {
+  res.json({ user: getSession(req).user });
+});
 ```
 
-The quickstart types `req.pontiveSession` with `declare global { namespace Express { interface
-Request { pontiveSession?: Session | null } } }` instead of `as any`. The types resolve under
-`"moduleResolution": "node16"`, `"nodenext"` and `"bundler"` (1.23.0+).
-
-Those helpers are code the CLI writes into the app, not exports of the package: do not import
-`pontiveRoutes` from `@pontive/server`.
+Mount `pontiveRoutes` before any body parser. `getSession(req)` is typed `Session | null`: no
+`as any`, no `declare global`. Import these from `@pontive/server/express`, not from
+`@pontive/server`. `--calls-api <framework>` writes a `server.js` that also signs in for your API and
+calls it on `API_URL` with `session.accessToken`.
 
 ## By hand
 
@@ -71,8 +72,8 @@ export const pontive = createServerAuth({
 ```
 
 On Hono, Workers, Bun or Deno call these with the platform's `Request` directly; on Express or
-`node:http`, convert `IncomingMessage` to a `Request` and copy every `set-cookie` back, as the
-CLI's generated `pontive.ts` does.
+`node:http`, the middleware of `@pontive/server/express` (above) converts `IncomingMessage` to a
+`Request` and copies every `set-cookie` back.
 
 ## The app in Pontive
 

@@ -21,7 +21,7 @@ https://www.pontive.com/docs/api-reference/management/billing-usage.md,
 https://www.pontive.com/docs/api-reference/authz/billing-entitlements.md
 
 The Pontive MCP server's billing tools are the catalog template ones, `list_catalog_templates`,
-`get_catalog_template_version`, `list_catalog_template_imports`, `render_catalog_template` and
+`get_catalog_template_version`, `list_catalog_template_imports`, `preview_catalog_template` and
 `import_catalog` (section 2); for everything else use the SDKs or the API.
 
 ## 1. The keys
@@ -121,17 +121,17 @@ if err == nil && len(plan.Conflicts) == 0 {
   each `{ kind, key, field, message }`, and `template`, the version rendered with every parameter. An
   apply with any conflict is `409 import_conflict` and applies nothing. The same import twice changes
   nothing.
-- **Never copy a rendered document into the import.** `templates.render()` and
-  `render_catalog_template` are for showing the user what a template creates; the reference imports
+- **Never copy a previewed document into the import.** `templates.preview()` and
+  `preview_catalog_template` are for showing the user what a template creates; the reference imports
   exactly that document. To change it, change the parameters; change the imported objects afterwards
   as any catalog object: the template never touches them again unless you update it.
 - **The MCP server:** `list_catalog_templates` and `list_catalog_template_imports`, then
   `import_catalog` with `body.template` `{ key, parameters }` and `body.mode` `create_only`, a dry run
   unless `body.dry_run` is `false`. Show the user the plan and get their go-ahead, then call again with
   `body.template.version` set to the plan's `template.version` and `body.dry_run: false`. Never pass a
-  `render_catalog_template` document as `body.document`.
+  `preview_catalog_template` document as `body.document`.
 - **Errors:** `404 template_not_found`; `422 template_parameters_invalid`, one `details` entry per
-  `template.parameters.<key>` (`parameters.<key>` on a render); `422 missing_required_field` on
+  `template.parameters.<key>` (`parameters.<key>` on a preview); `422 missing_required_field` on
   `template.version` or `template.key`; `422 effective_at_before_rates`; `409 import_conflict`; and on
   the import `403 module_required` while the instance's billing is off. Listing, reading and rendering
   still answer then.

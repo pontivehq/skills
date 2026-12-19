@@ -112,7 +112,8 @@ work as for any organization.
 ## Upgrading B2C to B2B
 
 Once and never back, by a workspace owner or admin: the project's settings in the dashboard;
-`GET /v1/projects/{project_id}/upgrade` then `POST` with the preview's `token` on the platform API
+`POST /v1/projects/{project_id}/upgrade/preview` then `POST /v1/projects/{project_id}/upgrade` with
+the preview's `token` on the platform API
 (https://www.pontive.com/docs/api-reference/platform/projects.md); the MCP tools
 `preview_project_upgrade` then `upgrade_project`; or `platform.projects.previewUpgrade(id)` then
 `platform.projects.upgrade(id, { token })` in `@pontive/server`.

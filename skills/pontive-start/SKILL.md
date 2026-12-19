@@ -29,6 +29,9 @@ always uses the encrypted handoff, so no secret passes through your transcript.
 | --- | --- | --- | --- |
 | Next.js | `next` | `nextjs` | |
 | React on Vite | `vite` and `react` | `react` | |
+| Vue on Vite | `vite` and `vue` | `vue` | |
+| Nuxt | `nuxt` | `nuxt` | |
+| TanStack Start | `@tanstack/react-start` | `tanstack-start` | |
 | Express | `express`, or a `package.json` with no dependencies | `express` | `express-api` |
 | FastAPI | `fastapi` in `requirements.txt`, `pyproject.toml`, `Pipfile` or `setup.*`, or installed in `.venv` | `fastapi` | `fastapi-api` |
 | Flask | `flask`, the same way | `flask` | `flask-api` |
@@ -214,10 +217,12 @@ The app's server reads the variables of section 4. With the TypeScript SDK (`@po
 `@pontive/server`) nothing more is needed: `pontiveAuth()` reads them when its config leaves
 them out. The Python (`pontive`) and Go (`github.com/pontivehq/pontive-go`) SDKs read the same
 variables, but from the process environment only: load `.env.local` first (python-dotenv in Python,
-`set -a; . ./.env.local; set +a` before `go run`). Pass the client id to browser code from the server;
+`set -a; . ./.env.local; set +a` before `go run`). Nuxt loads `.env`, never `.env.local`: `init` writes a
+Nuxt app's keys to `.env`, and so must you by hand. Pass the client id to browser code from the server;
 never copy a secret into a `NEXT_PUBLIC_` or `VITE_` variable. The quickstarts:
 https://www.pontive.com/docs/quickstart/nextjs.md, https://www.pontive.com/docs/quickstart/react.md,
-https://www.pontive.com/docs/quickstart/vue.md, https://www.pontive.com/docs/quickstart/express.md,
+https://www.pontive.com/docs/quickstart/vue.md, https://www.pontive.com/docs/quickstart/nuxt.md,
+https://www.pontive.com/docs/quickstart/tanstack-start.md, https://www.pontive.com/docs/quickstart/express.md,
 https://www.pontive.com/docs/python/sign-in.md and https://www.pontive.com/docs/go/sign-in.md.
 
 To configure the instance (apps, roles, organizations, users), connect the Pontive MCP server,

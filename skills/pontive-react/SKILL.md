@@ -1,6 +1,6 @@
 ---
 name: pontive-react
-description: Add Pontive sign-in, protected routes and the account menu to a React single-page app built with Vite, using @pontive/react. Use when the user wants authentication or sign-in with Pontive in a React SPA, Vite app or React Router app (not Next.js).
+description: Add Pontive sign-in, protected routes and the account menu to a React single-page app built with Vite, using @pontive/react. Use when the user wants authentication or sign-in with Pontive in a React SPA, Vite app or React Router app (not Next.js or TanStack Start).
 ---
 
 # Pontive in a React single-page app

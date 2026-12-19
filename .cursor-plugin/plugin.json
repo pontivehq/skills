@@ -21,6 +21,8 @@
     "nextjs",
     "react",
     "vue",
+    "nuxt",
+    "tanstack-start",
     "express",
     "python",
     "fastapi",

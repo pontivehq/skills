@@ -126,5 +126,5 @@ production), so it needs no CORS. The API checks the token (`pontive-protect-api
 - Never call `Auth.configure()` yourself: the provider configures the SDK.
 - `pontive()` proxies in development and `vite preview` only. In production, forward `/__pontive` on
   the host (auth proxy recipes) or use a custom auth domain.
-- Nuxt is not this skill: its server-rendered pages need a server session.
+- A Nuxt app is the `pontive-nuxt` skill: its server-rendered pages need a server session.
 - `get_integration_guide({ framework: "vue" })` on the docs MCP server returns the quickstart.

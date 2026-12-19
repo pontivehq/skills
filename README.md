@@ -70,6 +70,8 @@ copilot plugin install pontive@pontive
 | `pontive-nextjs` | Add sign-in, sessions and the account menu to a Next.js App Router app |
 | `pontive-react` | Add sign-in and protected routes to a React single-page app (Vite) |
 | `pontive-vue` | Add sign-in, sign-up and the account menu to a Vue 3 single-page app (Vite, Vue Router) |
+| `pontive-nuxt` | Add sign-in, server sessions and the account menu to a Nuxt 4 app, and call your API from the server |
+| `pontive-tanstack-start` | Add sign-in, server sessions and the account menu to a TanStack Start app, and call your API from a server function |
 | `pontive-express` | Server-side sign-in and sessions in Express, plain Node, Hono, Workers, Bun or Deno |
 | `pontive-python` | Protect a FastAPI, Flask or Django API or an MCP server, sign users in with a server-side session, check permissions, with the `pontive` package |
 | `pontive-go` | Protect a Go API (net/http, chi, echo, gin) or MCP server, sign users in with a server-side session, check permissions, with `pontive-go` |

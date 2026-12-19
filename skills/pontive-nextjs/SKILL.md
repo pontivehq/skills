@@ -54,11 +54,11 @@ export default {
 
 ```tsx title="components/providers.tsx"
 "use client";
-import { Provider } from "@pontive/nextjs";
+import { PontiveProvider } from "@pontive/nextjs";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <Provider
+    <PontiveProvider
       domain={process.env.NEXT_PUBLIC_PONTIVE_AUTH_DOMAIN!}
       appId={process.env.NEXT_PUBLIC_PONTIVE_APP_ID!}
       apiBaseUrl={process.env.NEXT_PUBLIC_PONTIVE_API_BASE_URL!}
@@ -68,7 +68,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       scope="openid email profile offline_access pontive:me:read pontive:me:manage"
     >
       {children}
-    </Provider>
+    </PontiveProvider>
   );
 }
 ```

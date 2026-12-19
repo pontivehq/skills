@@ -46,7 +46,7 @@ VITE_PONTIVE_API_BASE_URL=https://api.us.pontive.com
 
 ```tsx title="src/App.tsx"
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { AccountMenu, Authenticated, Provider, SignedIn, SignedOut, Signin, Signup } from "@pontive/react";
+import { AccountMenu, Authenticated, PontiveProvider, SignedIn, SignedOut, Signin, Signup } from "@pontive/react";
 
 function Guarded({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ function Guarded({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Provider
+    <PontiveProvider
       domain={import.meta.env.VITE_PONTIVE_AUTH_DOMAIN}
       appId={import.meta.env.VITE_PONTIVE_APP_ID}
       apiBaseUrl={import.meta.env.VITE_PONTIVE_API_BASE_URL}
@@ -73,7 +73,7 @@ export default function App() {
           <Route path="/dashboard" element={<Guarded><p>Signed in only</p></Guarded>} />
         </Routes>
       </BrowserRouter>
-    </Provider>
+    </PontiveProvider>
   );
 }
 ```

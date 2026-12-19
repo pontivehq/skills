@@ -85,8 +85,9 @@ log.Fatal(http.ListenAndServe(":3000", auth.Middleware(mux)))  // serves /api/au
   `/api/auth/logout`, `/api/auth/switch-organization`. Links: `auth.LoginPath(returnTo)`,
   `auth.LogoutPath()`, `auth.SwitchOrganizationPath(orgID, returnTo)`.
 - Register `https://<origin>/api/auth/callback` (and `http://localhost/api/auth/callback`, any port
-  on a sandbox instance) as a redirect URI and `https://<origin>/login` as a post-logout redirect
-  URI; give the app a `/login` page for `?error=`.
+  on a sandbox instance) as a redirect URI and `https://<origin>/` as a post-logout redirect URI
+  (`AfterSignOutPath`, `/` by default). A failed sign-in lands on the SDK's own page,
+  `/api/auth/error`; with `SignInPath` (your own sign-in page) it lands there with `?error=`.
 - `Session`: `User`, `AccessToken`, `ExpiresAt` (`time.Time`), `Organization` (`ID`, `Roles`,
   `Permissions`, or nil outside one: a `b2b` user in none, a `b2c` user while their own is
   suspended), `Claims`.

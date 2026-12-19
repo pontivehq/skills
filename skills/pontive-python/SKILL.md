@@ -77,8 +77,10 @@ app.add_middleware(PontiveMiddleware, auth=auth)
   session before every other request. Links: `auth.login_path("/dashboard")`, `auth.logout_path()`,
   `auth.switch_organization_path(org_id, "/team")`.
 - Register `https://<origin>/api/auth/callback` (and `http://localhost/api/auth/callback`, which
-  matches any port on a sandbox instance) as a redirect URI, and `https://<origin>/login` as a
-  post-logout redirect URI. Failed sign-ins land on `/login?error=...`: give the app a `/login` page.
+  matches any port on a sandbox instance) as a redirect URI, and `https://<origin>/` as a
+  post-logout redirect URI (`after_sign_out_path`, `/` by default). A failed sign-in lands on the
+  SDK's own page, `/api/auth/error`; with `sign_in_path` (your own sign-in page) it lands there
+  with `?error=`.
 - `Session`: `user` (`id`, `email`, `name`, ...), `access_token`, `expires_at` (epoch **seconds**),
   `organization` (`id`, `roles`, `permissions`, or `None` outside one: a `b2b` user in none, a
   `b2c` user while their own is suspended), `claims`.

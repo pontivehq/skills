@@ -15,41 +15,51 @@ Read before writing code:
 - The auth proxy, with Vercel, Netlify, Cloudflare, CloudFront, nginx and Caddy recipes: https://www.pontive.com/docs/sdk/auth-proxy.md
 - Components, props and events: https://www.pontive.com/docs/sdk/bindings.md
 
-No instance yet? `npx pontive@latest init` detects Vite + React, installs `@pontive/react` and
-`@pontive/pontkit-loader`, adds `pontive()` from `@pontive/pontkit-loader/vite` to `vite.config.ts`
-(the dev server proxies `/__pontive` to the issuer, and the browser gets the client id alone), wraps
-`<App />` in `PontiveProvider` in `src/main.tsx`, replaces `src/App.tsx` when you agree (`--yes` for
-an agent), and creates an unclaimed development instance (`pontive-start` skill). Its files read
-`PONTIVE_ISSUER` and `PONTIVE_CLIENT_ID` from `.env.local`, not the `VITE_` variables below.
+No instance yet? `npx pontive@latest init` in the app's directory writes the setup below and
+creates an unclaimed development instance, with its keys in `.env.local` (`pontive-start` skill).
+It replaces `src/App.tsx` only when you agree (`--yes` for an agent).
 
 ## Setup
 
+The quickstart's, step for step:
+
 ```sh
-npm install @pontive/react
-npm install --save-dev @pontive/pontkit-loader
-```
-
-```ts title="vite.config.ts"
-import { defineConfig, loadEnv } from "vite";
-import react from "@vitejs/plugin-react";
-import { viteAuthProxy } from "@pontive/pontkit-loader/proxy";
-
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
-  return { plugins: [react()], server: { proxy: viteAuthProxy({ authHost: env.PONTIVE_AUTH_HOST }) } };
-});
+npm install @pontive/react @pontive/pontkit-loader
 ```
 
 ```sh title=".env.local"
-PONTIVE_AUTH_HOST=acme-x7k2p9qa-dev.auth.us.pontive.dev   # not VITE_-prefixed: never bundled
-VITE_PONTIVE_AUTH_DOMAIN=/__pontive
-VITE_PONTIVE_APP_ID=app_...
-VITE_PONTIVE_API_BASE_URL=https://api.us.pontive.com
+PONTIVE_ISSUER=https://acme-x7k2p9qa-dev.auth.us.pontive.dev
+PONTIVE_CLIENT_ID=app_...
 ```
 
+```ts title="vite.config.ts"
+import { pontive } from "@pontive/pontkit-loader/vite";
+
+export default defineConfig({ plugins: [react(), pontive()] });
+```
+
+`pontive()` proxies `/__pontive` to the issuer in `vite` and `vite preview`, and gives the browser
+the client id alone, as `import.meta.env.PONTIVE_CLIENT_ID`: never the issuer, never a secret.
+
+```tsx title="src/main.tsx"
+import { PontiveProvider } from "@pontive/react";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <PontiveProvider domain="/__pontive" appId={import.meta.env.PONTIVE_CLIENT_ID}>
+      <App />
+    </PontiveProvider>
+  </StrictMode>,
+);
+```
+
+`<Signin />` goes on `/login` and `<Signup />` on `/signup`, the provider's defaults; the rest sits
+in `<Authenticated>`, which sends a signed-out visitor to `/login`. With React Router as the
+app's router:
+
 ```tsx title="src/App.tsx"
-import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { AccountMenu, Authenticated, PontiveProvider, SignedIn, SignedOut, Signin, Signup } from "@pontive/react";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
+import { AccountMenu, Authenticated, Signin, Signup } from "@pontive/react";
 
 function Guarded({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -58,25 +68,13 @@ function Guarded({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <PontiveProvider
-      domain={import.meta.env.VITE_PONTIVE_AUTH_DOMAIN}
-      appId={import.meta.env.VITE_PONTIVE_APP_ID}
-      apiBaseUrl={import.meta.env.VITE_PONTIVE_API_BASE_URL}
-      signinUrl="/signin"
-      signupUrl="/signup"
-      signinRedirectUrl="/"
-      scope="openid email profile offline_access pontive:me:read pontive:me:manage"
-    >
-      <BrowserRouter>
-        <SignedOut><a href="/signin">Sign in</a></SignedOut>
-        <SignedIn><AccountMenu /></SignedIn>
-        <Routes>
-          <Route path="/signin/*" element={<Signin />} />
-          <Route path="/signup/*" element={<Signup />} />
-          <Route path="/dashboard" element={<Guarded><p>Signed in only</p></Guarded>} />
-        </Routes>
-      </BrowserRouter>
-    </PontiveProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login/*" element={<Signin />} />
+        <Route path="/signup/*" element={<Signup />} />
+        <Route path="*" element={<Guarded><AccountMenu /></Guarded>} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 ```
@@ -84,12 +82,12 @@ export default function App() {
 ## Rules
 
 - The SPA has **no secret**: only the app id and the auth domain, both public. Never put a secret
-  key or client secret in a `VITE_` variable.
-- `/signin/*` and `/signup/*` end in `/*`: a flow moves through sub-paths.
+  key or client secret in a `VITE_` variable, or in the browser at all.
+- `/login/*` and `/signup/*` end in `/*`: a flow moves through sub-paths.
 - Register `http://localhost:5173` and every deployed URL as the app's **allowed origins**.
-- Production needs the same `/__pontive` forwarding where the app is hosted (auth proxy recipes). A
-  host that only serves files cannot forward: use a custom auth domain and set
-  `VITE_PONTIVE_AUTH_DOMAIN` to it.
+- Production needs the same `/__pontive` forwarding where the app is hosted (auth proxy recipes):
+  `pontive()` is the dev server's. A host that only serves files cannot forward: use a custom auth
+  domain and give the provider's `domain` its URL.
 - `<AccountMenu>` needs `offline_access pontive:me:read pontive:me:manage` allowed on the app and
   refresh tokens on.
 - Session in code: `useAuthState()` (`{ isAuthenticated, resolved }`) and `useSession()` (the last

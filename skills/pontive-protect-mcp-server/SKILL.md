@@ -262,7 +262,7 @@ The approval URL is Pontive's hosted page, `https://<auth-domain>/approve?approv
 The approver signs in there (again, if their sign-in is older than 15 minutes) and approves once or
 for a window, or denies. A signed-out approver signs in through the instance's **default app**:
 the first first-party app created takes the mark, and *Make default* in an app's menu on the
-dashboard's Apps page, or `make_default_app` (`POST /v1/apps/{app_id}/make-default`), moves it.
+dashboard's Apps page, or `set_default_app` (`PATCH /v1/apps/settings` with `default_app_id`), moves it.
 With no default app, a signed-out approver is told the instance has none. Pontive also emails the
 approvers, sends `approval_request.*` webhooks, and `list_approval_requests` shows every request
 and its outcome.

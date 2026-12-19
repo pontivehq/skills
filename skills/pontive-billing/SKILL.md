@@ -309,7 +309,7 @@ never verified and **never refuse usage**: a broken one is dropped with an `inva
   `granularity`, `group_by` and `filters`. The reserved keys `actor_type`, `actor_id`,
   `on_behalf_of_id`, `third_party_client_id`, `actor_instance` and `via_id` work whatever the meter;
   a missing one groups as `__none__`. At most 1,000 combinations, then `__other__` and `truncated`.
-- `POST /v1/billing/usage/actor-totals` with `actor_type` and `actor_id`: one actor's `direct`,
+- `POST /v1/billing/usage/actor-totals/search` with `actor_type` and `actor_id`: one actor's `direct`,
   `delegated` and `third_party` usage this period in every Customer (`sys:billing:read`).
 - The end customer: `GET /v1/me/billing/usage?group_by=actor_id` with a `me` token.
 - The first four reserved keys also work in a meter's `group_keys` and an alert's `group_values`.

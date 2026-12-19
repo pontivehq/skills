@@ -220,7 +220,8 @@ listen for `approval_request.approved` (webhooks) instead of polling.
 
 **Approvers who are signed out** sign in on the hosted page through the instance's **default app**
 (the first first-party app created; *Make default* on the dashboard's Apps page or
-`make_default_app` moves it). With none, a signed-out approver is told the instance has none.
+`set_default_app`, `PATCH /v1/apps/settings` with `default_app_id`, moves it). With none, a
+signed-out approver is told the instance has none.
 
 ## 6. An agent's paid call: the decision, and capping its spend
 

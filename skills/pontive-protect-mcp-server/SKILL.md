@@ -1,6 +1,6 @@
 ---
 name: pontive-protect-mcp-server
-description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), and decide and charge each paid tool call in one request (the per-tool map, requireAndConsume or requireAndHold), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or at the gateway with Envoy, agentgateway or Pontive Tollgate. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, wants a human in the loop before a tool such as delete, pay or send runs, or wants callers to pay per tool call.
+description: Protect a remote MCP server with Pontive as its OAuth authorization server - verify Pontive access tokens, answer the 401 and 403 challenges MCP clients follow, serve protected resource metadata (RFC 9728), enforce per-tool scopes, require a person's approval before an AI agent or MCP client calls a destructive tool (approval rules, approval_scopes, URL-mode elicitation), decide and charge each paid tool call in one request (the per-tool map, requireAndConsume or requireAndHold), and call the user's Google or Slack account from a tool (provider tokens), with @pontive/server in TypeScript, the pontive package in Python, pontive-go in Go, or at the gateway with Envoy, agentgateway or Pontive Tollgate. Use when the user builds an MCP server and wants Claude, ChatGPT, Cursor or other MCP clients to sign users in with Pontive, wants a human in the loop before a tool such as delete, pay or send runs, or wants callers to pay per tool call.
 ---
 
 # Protect an MCP server with Pontive
@@ -382,6 +382,36 @@ server.AddReceivingMiddleware(mcpsdk.ToolScopes(rs), mcpsdk.ToolDecisions(d, map
   delegation stops an agent's next paid call. Tools not in the map make no decision.
 - **Tools that call OpenAI or Anthropic** can meter each model call with the metered client instead:
   https://www.pontive.com/docs/guides/meter-llm-calls.md.
+
+## A tool that uses the user's Google or Slack account
+
+A tool that calls a provider the user connected to the customer's app (connected accounts) asks
+Pontive for the user's provider token with the **API's backend service account** (`sa_…`, owned by
+the instance), exchanging the caller's own token: path B of
+https://www.pontive.com/docs/guides/agent-connected-accounts.md. The admin first lists that service
+account among the connection's clients (`PUT /v1/apps/{app_id}/connections/{connection}/clients`).
+The MCP client never gets the provider token: a connected app never does.
+
+```ts
+const tokens = providerTokens({ issuer, clientId: "sa_…", clientSecret }); // from "@pontive/server"
+server.registerTool("unread_messages", { description: "Your unread Slack messages" }, async (extra) => {
+  const slack = await tokens.get({
+    subjectToken: principalOf(extra.authInfo)!.token, // the user's token this server received
+    appId: "app_…",
+    connection: "slack",
+    scopes: ["channels:history"],
+  });
+  // Call Slack with slack.accessToken; never put the token in the result.
+  return { content: [{ type: "text", text: await unreadMessages(slack.accessToken) }] };
+});
+```
+
+When the user must connect the account, connect it again, grant a scope or have the release
+approved, `get` throws `InteractionRequiredError`: `withToolScopes` sends its `/connect` or
+`/approve` link by URL-mode elicitation and runs the tool once more, or answers a tool error naming
+the link. Python: `ProviderTokens(...).aget(subject_token=principal.token, ...)` under
+`@elicit_interaction`; Go: `providertoken.New(...)`, `Get` with `mcpsdk.PrincipalFrom(req).Token`,
+the error returned to `mcpsdk.ToolScopes`.
 
 ## At the gateway instead: Pontive Tollgate
 

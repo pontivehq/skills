@@ -1,6 +1,6 @@
 ---
 name: pontive-agents-and-delegation
-description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it with client credentials, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, require a person's approval before an agent acts (approval rules, approval_required answers, approval_permissions, CIBA), decide and bill an agent's paid call in one request (the decision, actor limits), find out why an agent was refused (explain_access), and cap how many agents an organization installs. Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, wants a human to approve an agent's action such as a payment or a delete, wants to cap an agent's spend or installs, or asks why an agent may not do something.
+description: Give an AI agent its own identity in Pontive and let it act for a user - define the agent, install it in organizations with roles, authenticate it, delegate a user's authority to it and exchange for a delegated token (RFC 8693), handle delegated tokens safely in APIs and MCP servers, let it use a user's connected accounts, require a person's approval before an agent acts (approval rules, approval_required, CIBA), decide and bill an agent's paid call in one request (the decision, actor limits), find out why an agent was refused (explain_access), and cap how many agents an organization installs. Use when the user builds an AI agent, assistant, background worker or MCP client that calls APIs as itself or on behalf of users with Pontive, asks about agent identity, delegation, on-behalf-of or the act claim, needs a user's Google or Slack token, wants a human to approve an agent's action such as a payment or a delete, wants to cap an agent's spend or installs, or asks why an agent may not do something.
 ---
 
 # Agents and delegation in Pontive
@@ -21,6 +21,7 @@ https://www.pontive.com/docs/api-reference/management/delegations.md,
 https://www.pontive.com/docs/guides/protect-an-api.md (*Delegated calls from agents*),
 https://www.pontive.com/docs/sdk/permission-aware-rag.md,
 https://www.pontive.com/docs/guides/agent-approvals.md,
+https://www.pontive.com/docs/guides/agent-connected-accounts.md,
 https://www.pontive.com/docs/guides/attribute-usage.md,
 https://www.pontive.com/docs/guides/decide-a-paid-tool-call.md,
 https://www.pontive.com/docs/guides/explain-access.md,
@@ -28,8 +29,8 @@ https://www.pontive.com/docs/guides/charge-per-agent.md,
 https://www.pontive.com/docs/reference/installed-agent-limits.md
 
 There is no agents guide page yet: build from the API reference and the steps below. The agent
-side is plain OAuth, plus one SDK helper for asking a person first (CIBA, section 5); do not invent
-others.
+side is plain OAuth, plus two SDK helpers: asking a person first (CIBA, section 5) and getting a
+user's provider token (section 9). Do not invent others.
 
 ## 1. Define and install the agent
 
@@ -74,9 +75,9 @@ curl -s -u "agt_...:$AGENT_CLIENT_SECRET" \
    Settings → Agent delegation*; `PATCH /v1/apps/settings`, https://www.pontive.com/docs/api-reference/management/third-party-clients.md).
 2. A **delegation grant** from your backend, never from the agent: `POST /v1/delegations` with
    `user_id`, `agent_id`, `organization_id` (omit for the instance root, which needs a root
-   installation), `scopes` (within the agent's client grants) and optional `expires_at`. The user
-   must be a member and the agent installed there. Users see and revoke it among their authorized
-   apps.
+   installation), `scopes` (within the agent's client grants), `connections` (section 9) and
+   optional `expires_at`; at least one scope or one connection. The user must be a member and the
+   agent installed there. Users see and revoke it among their authorized apps.
 3. The agent exchanges, authenticating as at `client_credentials`:
 
 ```sh
@@ -92,7 +93,8 @@ curl -s -u "agt_...:$AGENT_CLIENT_SECRET" \
 
 The token lasts at most 15 minutes, has **no refresh token**, is live only while the grant is,
 and carries no app claims template. One hop only: a token that already has `act` cannot be
-exchanged, and there is no `actor_token`. `resource` is required.
+exchanged, and there is no `actor_token`. `resource` is required. The one exception is the
+provider-token exchange of section 9, which takes the agent's own delegated token.
 
 ## 4. Receiving delegated tokens (your API or MCP server)
 
@@ -352,9 +354,67 @@ subscriptions (https://www.pontive.com/docs/guides/charge-per-agent.md, `pontive
 
 https://www.pontive.com/docs/reference/installed-agent-limits.md has the filters and errors.
 
+## 9. The user's connected accounts: provider tokens
+
+A user who connected their Google, Slack or other account to the customer's app (connected
+accounts) can let an agent use it: the agent is released the user's provider token by token
+exchange at the auth domain. Read first:
+https://www.pontive.com/docs/guides/agent-connected-accounts.md (both paths, the refusals, the
+`/connect` page, approvals, the audit).
+
+- **Who.** A registered agent acting for a user (path A), or a registered API's backend service
+  account (`sa_…`, owned by the instance) acting for the user whose token its API received (path B:
+  an MCP server serving Claude). **A connected app never gets one**, nor an agent acting as itself.
+  The customer's own backend keeps the secret-key route
+  (https://www.pontive.com/docs/guides/connected-accounts.md).
+- **Set-up, both layers.** The admin lists the caller among the connection's clients with at most
+  which provider scopes: `PUT /v1/apps/{app_id}/connections/{connection}/clients` with
+  `{ "items": [{ "client_id": "agt_…", "scopes": ["…"] }] }` (`sys:app:manage`, refused to actor
+  tokens; dashboard: the app's *Sign-in* tab, the connection, *Clients*). On path A the grant names
+  it too: `connections: [{ "app_id": "app_…", "connection": "slack", "scopes": ["…"] }]` on
+  `POST /v1/delegations`, and agent delegation is on. The generated management clients do not have
+  these fields yet: call the routes over HTTP.
+- **Get it**, one client per credential (it keeps each release up to 5 minutes):
+
+```ts
+import { InteractionRequiredError, providerTokens } from "@pontive/server";
+
+const tokens = providerTokens({ issuer, clientId: "agt_…", clientSecret }); // or the API backend's sa_…
+const slack = await tokens.get({
+  subjectToken: delegatedToken, // the agent's delegated token, the user's token, or delegationId: "dlg_…"
+  appId: "app_…",
+  connection: "slack",
+  scopes: ["channels:history"],
+  purpose: "Summarize Ann's unread channels", // audited; the approver's summary
+});
+// slack.accessToken, slack.expiresAt, slack.scopes (what it carries), slack.connectedAccountId
+```
+
+Python `ProviderTokens(issuer=…, client_id=…, client_secret=…).get(subject_token=…, app_id=…,
+connection=…, scopes=[…])` (or `aget`); Go `providertoken.New(providertoken.Config{…})` then
+`Get(ctx, providertoken.Request{…})`. On the wire: the token-exchange grant with
+`requested_token_type=urn:pontive:params:oauth:token-type:provider-access-token`, `app_id`,
+`connection`, `scope`, `purpose`; `resource` is refused. Never a refresh token.
+
+- **The user must act**: `interaction_required`, `InteractionRequiredError` with `reason`
+  `account_not_connected`, `reconnect_required`, `insufficient_granted_scopes` (`missingScopes`) or
+  `approval_required`, and `interactionUri`, the hosted `/connect` page or `/approve`. Show the user
+  the link, then call `get` again. In an MCP server, `withToolScopes` (Python `@elicit_interaction`,
+  Go `mcpsdk.ToolScopes`) sends it by URL-mode elicitation and runs the tool once more; otherwise
+  the tool error names it.
+- **Approval** is a rule with the action `{ "type": "connection", "app_id": "app_…", "connection":
+  "slack" }`, `acting: ["for_user"]` only; the exchange spends it. It allows **this release**, not
+  the token's use.
+- **Say so to the customer:** a released token cannot be recalled (revoking the grant stops the next
+  release only), some providers' tokens never expire, and the token may carry more scopes than the
+  caller was allowed (the answer's `scope` and the audit show it). Each release is audited as
+  `user.provider_token_revealed` with the agent as actor, and counts a quarter of an `m2m_token`.
+
 ## Rules
 
 - Never hand a user's refresh token or a client secret to a model or log it.
+- Never put a released provider token in a tool result, a log or the model's context, and never
+  hand one to a connected app or an MCP client: the agent or the server calls the provider itself.
 - Scopes are consent; the roles of both the user and the agent's installation decide.
 - A suspended installation or a revoked grant stops the agent at its next check.
 - An approval is a person's decision: never approve for the user, and never work around an
